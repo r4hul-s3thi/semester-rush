@@ -45,7 +45,10 @@ export function atmosphere(scene,renderer){
  function resize(quality){
    q=quality;
    renderer.getDrawingBufferSize(size);u.ratio.value=size.x/size.y;
-   target.samples=q===2?4:0;
+   const samples=q===2?4:0;
+   // A tier change can keep the same pixel dimensions. Retire the old
+   // multisample attachments even when setSize would be a no-op.
+   if(target.samples!==samples){target.dispose();target.samples=samples}
    target.setSize(q?size.x:1,q?size.y:1);
  }
  function draw(camera,speed,t,impact,near){

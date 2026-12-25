@@ -62,7 +62,7 @@ const keys=new Set(), fingers=new Map();
 let world,contest,fx,rides,late=false,pendingMove=null,liftCount=0;
 let state='load',scene,camera,renderer,backdrop,runners,hero,others,paper,shadowTex;
 let elapsed,phase,travel,pace,fast,x,dx,target,lift,slideAge,shake,camX,tilt,beat,previous,slow=0,leadIn;
-let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0;
+let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0,samples=0;
 const playTime=()=>state==='intro'||state==='running';
 function clearInput(){keys.clear();fingers.clear();rides?.release();pendingMove=null}
 function modal(kind,title,detail,action,other=''){
@@ -289,7 +289,7 @@ function start(){
  }
  for(const p of paper)p.visible=false;
  lastTime=performance.now();savedBest=profile.streetBest;
- elapsed=phase=travel=pace=fast=x=dx=target=shake=camX=tilt=beat=spoken=dialogUntil=lost=slow=0;
+ elapsed=phase=travel=pace=fast=x=dx=target=shake=camX=tilt=beat=spoken=dialogUntil=lost=slow=samples=0;
  lift=-1;slideAge=2;state='intro';
  simulate(0);
 }
@@ -495,9 +495,14 @@ function loop(now){
  requestAnimationFrame(loop);
  const real=max(0,(now-lastTime)/1000);lastTime=now;
  if(!playTime()&&state!=='outro')return;
- if(state==='running'&&quality>0){
-   slow=real>.026?slow+1:max(0,slow-1);
-   if(slow>40){quality--;slow=0;resize()}
+ // Measure a window of frames. A mix of 16 and 33 ms frames can be
+ // consistently slow even though it never produces a long slow streak.
+ if(playTime()&&quality>0&&phase>.34&&real>0&&real<.12){
+   slow+=min(real,.05);samples++;
+   if(samples>=24){
+     if(slow/samples>(quality===2?.0205:.0305)){quality--;resize()}
+     slow=samples=0;
+   }
  }
  const sloMo=contest.stats.slow>0;
  contest.stats.slow=max(0,contest.stats.slow-real);

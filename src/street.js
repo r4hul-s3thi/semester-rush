@@ -427,7 +427,7 @@ export function street(scene){
  }
  function frame(travel,t,carPassenger=false){
    gait.value=t;
-   for(const {o,d} of props)o.visible=d>travel-16&&d<travel+158;
+   for(const {o,d} of props)o.visible=d>travel-16&&d<travel+111;
    for(const {o,d} of special){o.visible=d>travel-14&&d<travel+115;o.rotation.x=.038*sin(t*3+d)}
    for(const {o,m,s,j} of crowd)if(o.visible){
      place(o,s*5.18,m+2.49+sin(t*.74+j)*.77,.145+.018*abs(sin(t*5+j)),-s*1.02+.3*cos(j+t));
@@ -441,7 +441,7 @@ export function street(scene){
    }
    for(const h of hazards){
      const delta=h.d-travel;
-     if(delta>126||delta< -18){h.o.visible=false;continue}
+     if(delta>108||delta< -18){h.o.visible=false;continue}
      const a=dims(delta/13,-1,1);
      const vehicle=h.type==='auto', dog=h.type==='dog';
      h.m=h.d+(vehicle?dims(delta,-8,24)*.45:0);
