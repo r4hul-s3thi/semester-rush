@@ -1,6 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 const {PI,sin,cos}=Math;
-export const distance=220;
+export const distance=320;
+// All distances are measured along the street in metres. Keep the long sightlines
+// at either end straight, and ease the avenue around the old market.
+export function bend(m){
+ const a=Math.max(0,Math.min(1,(m-36)/244));
+ return 7.3*(1-cos(2*PI*a))+2.2*sin(4*PI*a)*sin(PI*a);
+}
+export const bearing=m=>Math.atan((bend(m+1)-bend(m-1))*.5);
+export const markets=[[9,-1],[17,1],[45,-1],[74,1],[91,-1],[106,1],[120,-1],[147,1],[165,-1],[177,1],[211,-1],[240,1],[268,-1],[286,1]];
+const storefront=(s,m)=>markets.some(([d,side])=>s===side && Math.abs(d-m)<5.2);
 export function paint(w,h,draw){
  const canvas=document.createElement('canvas'); canvas.width=w;canvas.height=h;
  draw(canvas.getContext('2d'),w,h);
@@ -11,9 +20,9 @@ export function campus(scene,sky,tree){
  let seed=42;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  scene.background=sky;
- scene.fog=new T.FogExp2(0xffefcf,.011);
- scene.add(new T.HemisphereLight(0xfff5eb,0xb4bdee,1.83));
- const sun=new T.DirectionalLight(0xffe1a1,2.17);
+ scene.fog=new T.FogExp2(0xffeddf,.0104);
+ scene.add(new T.HemisphereLight(0xfff4eb,0xa8b2ec,1.7));
+ const sun=new T.DirectionalLight(0xffe1a1,2.42);
  sun.position.set(20,26,-14);scene.add(sun);
  // Batch architectural details and greens by 40 m section.
  const groups=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(1);
@@ -21,8 +30,8 @@ export function campus(scene,sky,tree){
  function batch(key,geo,mat,x,y,z,w,h,d,c,ry=0,rz=0){
    const id=key+Math.floor(z/40);
    if(!groups.has(id))groups.set(id,{geo,mat,objects:[]});
-   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(0,ry,rz));
-   m.scale(new T.Vector3(w,h,d));m.setPosition(x,y,z);
+   const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(0,ry-bearing(-z),rz));
+   m.scale(new T.Vector3(w,h,d));m.setPosition(x+bend(-z),y,z);
    groups.get(id).objects.push([m,new T.Color(c)]);
  }
  function box(x,y,z,w,h,d,c,ry=0,rz=0){batch('block',cube,wall,x,y,z,w,h,d,c,ry,rz)}
@@ -33,26 +42,25 @@ export function campus(scene,sky,tree){
      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
        'diffuseColor *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(1. - vMapUv.x, vMapUv.y));');
    };
-   obj.position.set(x,y,z);obj.rotation.y=ry;scene.add(obj);return obj;
+   obj.position.set(x+bend(-z),y,z);obj.rotation.y=ry;scene.add(obj);return obj;
  }
  let bannerTexture;
  const road=paint(1024,2048,(g,w,h)=>{
    const grad=g.createLinearGradient(0,0,w,0);
-   for(const [i,c] of [[0,'#8a7e80'],[.15,'#c4aa99'],[.5,'#e1c6ac'],[.83,'#d3b79c'],[1,'#8b8279']])grad.addColorStop(i,c);
+   for(const [i,c] of [[0,'#766a70'],[.08,'#afa099'],[.22,'#8f8790'],[.42,'#a29ba0'],[.56,'#afaaad'],[.8,'#948e95'],[.94,'#b2a297'],[1,'#877872']])grad.addColorStop(i,c);
    g.fillStyle=grad;g.fillRect(0,0,w,h);
    for(let i=0;i<35000;i++){
      g.fillStyle=rand()>.5?'#fff7d213':'#5e435515';
      g.fillRect(w*rand(),h*rand(),rand()*12,rand()*5);
    }
-   for(let i=0;i<16;i++){
-     let v=i*128;
-     g.fillStyle='#72697747';g.fillRect(0,v,w,2);
-     g.fillStyle='#fff6cd96';g.fillRect(0,v+2,w,2);
-     for(let u=0;u<w;u+=256){
-       let x=u+(i%2)*128;
-       g.fillStyle='#806c7333';g.fillRect(x,v,2,128);
-       g.fillStyle='#fffde522';g.fillRect(x+2,v+4,2,124);
-     }
+   for(let i=0;i<1800;i++){
+     g.fillStyle=rand()>.5?'#2f35450a':'#ffe5c90b';
+     g.fillRect(rand()*w,rand()*h,2+rand()*9,rand()*233);
+   }
+   g.fillStyle='#ffedb9ca';
+   for(let y=0;y<h;y+=512)g.fillRect(502,y+84,19,236);
+   for(let i=0;i<1800;i++){
+     g.fillStyle='#655d6977';g.fillRect(rand()*w,rand()*h,rand()*9,rand()*8);
    }
    for(const x of [72,w-88]){
      g.fillStyle='#fff9ddcc';g.fillRect(x,0,12,h);
@@ -71,7 +79,7 @@ export function campus(scene,sky,tree){
            for(const k of [-h,0,h]){g.moveTo(u+r,v+k);g.ellipse(u,v+k,r,.54*r,-.57,0,2*PI)}
          }
        }
-       g.fillStyle='#3d46794b';g.fill();
+       g.fillStyle='#27326564';g.fill();
      }
      for(let i=0;i<460;i++){
        const u=rand()**3*417,v=rand()*h;
@@ -82,14 +90,17 @@ export function campus(scene,sky,tree){
    }
    const pix=g.getImageData(0,0,w,h);
    for(let i=0;i<pix.data.length;i+=4){
-     const n=(rand()-.5)*21;
+     const n=(rand()-.5)*32;
      for(let j=0;j<3;j++)pix.data[i+j]+=n;
    }
    g.putImageData(pix,0,0);
  });
- road.wrapT=T.RepeatWrapping;road.repeat.y=17;road.anisotropy=8;
- const path=panel(road,0,0,-120,9,306);path.rotation.x=-PI/2;
- box(0,-.21,-120,170,.34,308,0x81b13d);
+ road.wrapT=T.RepeatWrapping;road.repeat.y=23;road.anisotropy=8;
+ const ribbon=new T.PlaneGeometry(9.22,414,1,414).rotateX(-PI/2).translate(0,0,-178);
+ const coords=ribbon.attributes.position;
+ for(let i=0;i<coords.count;i++)coords.setX(i,coords.getX(i)+bend(-coords.getZ(i)));
+ scene.add(new T.Mesh(ribbon,new T.MeshBasicMaterial({map:road})));
+ box(0,-.21,-163,200,.34,415,0x81b13d,bearing(163));
  const bark=new T.MeshBasicMaterial({map:tree,alphaTest:.51,side:T.DoubleSide});
  const plane=new T.PlaneGeometry(1,1);
  // Build reusable sprays of foliage. Overlap angled planes for depth along the path.
@@ -160,44 +171,46 @@ export function campus(scene,sky,tree){
    g.fillStyle='#ffcb24';g.fillRect(0,418,w,76);
    g.textAlign='center';g.translate(w/2,h/2);g.rotate(-.11);
    g.font='90px Anton';g.fillStyle='white';g.fillText('TECH',0,-9);g.fillStyle='#ffcf17';g.fillText('FEST',0,89);
-   g.rotate(.11);g.font='41px Condensed';g.fillStyle='#16284a';g.fillText('CAMPUS  26',0,215);
+   g.rotate(.11);g.font='41px Condensed';g.fillStyle='#16284a';g.fillText('IIT MAHURA',0,215);
  });
  const cables=[];
  function cable(from,to,drop){
    let prev=from;
    for(let i=1;i<=16;i++){
      const p=from.map((k,j)=>k+(to[j]-k)*i/16-(j===1?sin(i/16*PI)*drop:0));
-     cables.push(...prev,...p);prev=p;
+     cables.push(prev[0]+bend(-prev[2]),prev[1],prev[2],p[0]+bend(-p[2]),p[1],p[2]);prev=p;
    }
  }
  for(const s of [-1,1]){
-   for(let j=0;j<9;j++){
+   for(let j=0;j<12;j++){
      const z=12-j*32+(s===1?0:-11),x=s*(14+rand()*4);
      if(j%4!==2)block(s,x,z,6+(j%3),2+j%3,colors[(j+(s===1?1:0))%4]);
      if(j%3===0){
        box(x,11,z,1.7,2.6,2,0x604554);
        box(x,12.4,z,2,.12,2.2,0x302c3a);
      }
-     const pole=5.9*s;
+     const pole=(storefront(s,-z)?9.55:5.6)*s;
      box(pole,3.24,z,.108,6.48,.108,0x293549);
      box(pole-s*.55,6.45,z,1.2,.09,.11,0x293549);
      box(pole-s,6.35,z,.62,.11,.39,0xffefd0);
-     if(j<8&&s===1)for(let k=0;k<3;k++)cable([pole+.09*k,6.16-k*.21,z],[pole+.09*k,6.16-k*.21,z-32],.86);
-     panel(banner,pole+.52*s,4.21,z,1,2,-s*.28);
-     box(pole+.48*s,5.24,z,1.18,.055,.09,blue);
+     if(j<11&&s===1)for(let k=0;k<3;k++)cable([pole+.09*k,6.16-k*.21,z],[(storefront(s,32-z)?9.55:5.6)+.09*k,6.16-k*.21,z-32],.86);
+     panel(banner,pole-.63*s,4.05,z,1.19,2.38,-s*.25);
+     box(pole-.58*s,5.27,z,1.39,.055,.09,blue);
    }
-   for(let j=0;j<31;j++){
+   for(let j=0;j<41;j++){
      const z=22-j*9+rand()*2,x=(6.7+rand()*3.5)*s,h=6.8+rand()*4;
-     batch('trees',plane,bark,x,h*.48,z,h*1.52,h,1,j%3?0xffffff:0xffd5a6,(z>0?s:-s)*(.4+rand()*.48));
+     if(!storefront(s,-z)&&j%6!==2)batch('trees',plane,bark,x,h*.5,z,h*1.41,h,1,j%4===0?0xffc070:j%3?0xffffff:0xffdfb5);
      batch('trees',plane,bark,x*2,h*.57,z-3,h*2,h*1.18,1,0xadcac9,-s*.65);
      for(let i=0;i<7;i++){
        const a=z+i*1.4;
-       batch('shrubs',plane,bushes,x,.55,a,3.9,1.58+rand()*.94,1,[0xffffff,0xe7ed9d,0x92b6bd][i%3],-s*(.3+rand()*.9));
+       if(!storefront(s,-a))batch('shrubs',plane,bushes,x,.55,a,3.9,1.58+rand()*.94,1,[0xffffff,0xe7ed9d,0x92b6bd][i%3],-s*(.3+rand()*.9));
      }
    }
-   for(let i=0;i<270;i++){
+   for(let i=0;i<370;i++){
      const z=24-i;
-     box(4.62*s,.076,z,.26,.245,1,i%2?0xfff4dd:0x363542);
+     box(4.62*s,.076,z,.26,.245,1.025,i%2?0xffd353:0x29283b);
+     box(7.1*s,.019,z,4.8,.24,1.035,i%2?0xd6ad91:0xd5af93);
+     if(storefront(s,-z))continue;
      batch('border',plane,bushes,s*5.88,.36,z,2.24,1.24+rand()*.39,1,0xc4dc8d,-s*(.5+rand()*.6));
      batch('flowers',plane,blooms,s*5.46,.31,z+.1,1.63,.78+rand()*.38,1,0xffffff,-s*(.85+rand()*.76));
      box(s*5.28,.095,z,1.21,.09,1,0x385225);
@@ -215,13 +228,13 @@ export function campus(scene,sky,tree){
    }
  }
  const hostelSign=paint(768,144,(g,w,h)=>{
-   g.fillStyle='#263961';g.fillRect(0,0,w,h);g.fillStyle='#fff2c4';g.textAlign='center';g.font='84px Condensed';g.fillText('TAGORE HOSTEL',384,102);
+   g.fillStyle='#263961';g.fillRect(0,0,w,h);g.fillStyle='#fff2c4';g.textAlign='center';g.font='68px Condensed';g.fillText('IIT MAHURA  •  HOSTEL B',384,98);
  });
  panel(hostelSign,0,3.62,17.12,7.34,1.38,PI);
  const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(cables,3));
  scene.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0x352940,transparent:true,opacity:.76})));
  // The landmark anchors the turn from the hostel forecourt onto the campus walk.
- const Z=-distance-29;
+ const Z=-distance-18;
  for(const s of [-1,1]){
    box(s*13,5,Z,20,10,6,brick);
    for(let k=0;k<3;k++){
@@ -250,10 +263,14 @@ export function campus(scene,sky,tree){
  panel(dial,0,16.37,Z+3.75,4.88,4.88);
  const sign=paint(1024,160,(g,w,h)=>{
    g.fillStyle='#1c3153';g.fillRect(0,0,w,h);g.strokeStyle='#ffd44a';g.lineWidth=9;g.strokeRect(10,10,w-20,h-20);
-   g.font='90px Condensed';g.fillStyle='#fffbeb';g.textAlign='center';g.fillText('HOSTEL EXIT    •    CAMPUS ROAD',512,110);
+   g.font='92px Condensed';g.fillStyle='#fffbeb';g.textAlign='center';g.fillText('IIT MAHURA    •    EXAM BLOCK',512,110);
  });
  panel(sign,0,4.9,-distance,9.8,1.53);
- for(const s of [-1,1])box(s*4.85,2.75,-distance,.19,5.5,.24,blue);
+ for(const s of [-1,1]){
+   box(s*4.95,2.82,-distance,.9,5.64,1.2,brick);
+   for(const y of [.34,4.2,5.66])box(s*4.95,y,-distance,1.11,.31,1.41,cream);
+ }
+ box(0,5.77,-distance,11.45,.22,1.39,cream);box(0,4.12,-distance,10.88,.15,1.26,cream);
  for(let j=0;j<36;j++)for(let k=0;k<2;k++)box((j-17.5)*.25,.006,-distance+.25*k,.25,.01,.25,(j+k)%2?0xfdf5db:0x232744);
  for(const {geo,mat,objects} of groups.values()){
    const m=new T.InstancedMesh(geo,mat,objects.length);

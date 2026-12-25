@@ -1,0 +1,134 @@
+import {audio} from './audio.js';
+import {bend} from './course.js';
+const {max,min,abs}=Math;
+const names=['ID card','Hall ticket','Pen'];
+const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'Attendance kitni hai?',senior:'Intro de, junior!',dog:'Stray dog',cow:'Cow crossing',auto:'Auto!',chai:'Chai cart',cable:'LAN cable'};
+const $=id=>document.getElementById(id);
+export function race(street,fx,touch){
+ const stats={};
+ let message='',color='',until=0,wall=0,wallAge=0,vaultAt=0,nextDust=0;
+ function reset(){
+   Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0});
+   wall=wallAge=vaultAt=until=nextDust=0;
+   street.reset();fx.reset();
+   for(const el of $('items').children)el.classList.remove('got');
+   $('alert').hidden=$('action').hidden=$('combo').hidden=true;
+ }
+ function alert(text,kind,now,duration=.96){
+   message=text;color=kind;until=now+duration;
+ }
+ function series(text,t,near){
+   stats.chain++;stats.longest=max(stats.longest,stats.chain);
+   if(near){stats.slow=.245;stats.near=1;audio.sound('near')}
+   else audio.sound('clear');
+   stats.boost=.68;
+   alert(text,'good',t,.75);
+ }
+ function takeoff(x,d,sprinting){
+   if(stats.stun>.3)return false;
+   if(sprinting)for(const strip of street.walls){
+     if(abs(strip.d-d)<10&&x*strip.s>2.67){
+       wall=strip.s;wallAge=0;audio.sound('wall');return true;
+     }
+   }
+   const h=street.hazards.find(h=>h.move==='vault'&&abs(h.x-x)<h.r+.28&&h.m-d>0&&h.m-d<6.2);
+   if(h&&sprinting)vaultAt=h.m;
+   return false;
+ }
+ function update(dt,t,x,d,speed,height,slide,fast){
+   stats.near=max(0,stats.near-dt*3);stats.impact=max(0,stats.impact-dt*3.55);
+   stats.stun=max(0,stats.stun-dt);stats.boost=max(0,stats.boost-dt);
+   stats.vault=vaultAt&&height>0?max(0,1-abs(d-vaultAt)/3.46):0;
+   if(vaultAt<d-1.5)vaultAt=0;
+   if(wall){
+     wallAge+=dt;
+     if(wallAge>1.56||x*wall<2.16||!street.walls.some(w=>w.s===wall&&abs(w.d-d)<10.1))wall=0;
+   }
+   const amount=wall?wall*min(1,wallAge*6,(1.56-wallAge)*5):0;
+   stats.wall=amount||stats.wall*Math.exp(-dt*14);
+   if(abs(stats.wall)<.015)stats.wall=0;
+   const onWall=abs(stats.wall)>.24;
+   const wx=x+bend(d);
+   stats.car=0;
+   let threat=null,closest=Infinity;
+   for(const item of street.items){
+     if(item.taken||abs(item.d-d)>.9||abs(item.x-x)>1.1)continue;
+     item.taken=true;item.o.visible=false;stats.items++;
+     $('items').children[item.id].classList.add('got');
+     audio.sound('item');fx.burst(wx,1.38,-d,'star',22);
+     alert(names[item.id]+'  +1','good',t,1.28);
+   }
+   for(const h of street.hazards){
+     const ahead=h.m-d,edge=abs(h.x-x)-h.r-.214;
+     if(h.type==='auto')stats.car=max(stats.car,1-abs(ahead)/21);
+     if(h.done)continue;
+     if(ahead>29)continue;
+     const eta=(ahead-h.front)/(max(speed,5)*(h.type==='auto'?1.45:1));
+     if(eta<1.66&&!h.warned){
+       audio.sound(h.type,(h.x-x)/4);h.warned=true;
+     }
+     if(ahead>h.front && eta<1.46 && eta<closest && edge<.03){
+       closest=eta;threat=h;
+     }
+     // Score at the leading edge. Once past, an obstacle cannot hit a second time.
+     if(ahead>h.front)continue;
+     h.done=true;
+     const under=h.move==='slide'&&slide>.41;
+     const over=(h.move==='vault'||h.move==='jump')&&(height>(h.move==='vault'?.635:.37)||onWall);
+     if(edge>0){
+       if(edge<.488&&speed>6.7&&!under&&!over)series('Close call!',t,true);
+       continue;
+     }
+     if(over||under){
+       series(onWall?'Wall run!':under?'Clean slide!':stats.vault?'Speed vault!':'Cleared!',t,false);
+       fx.burst(wx,.41,-d,'star',9);continue;
+     }
+     if(stats.stun>.15)continue;
+     h.hit=true;
+     stats.chain=0;stats.hits++;stats.impact=1;stats.stun=h.type==='water'?.57:1.04;
+     const wet=h.type==='water';
+     fx.burst(wx,wet?.19:1.31,-d,wet?'water':'paper',wet?42:10);
+     audio.sound(wet?'water':'hit');
+     alert(h.quip,'oops',t,1.12);
+   }
+   if(t>=nextDust&&speed>5){
+     nextDust=t+(slide>.1||onWall?.041:.123);
+     if(height<.08)fx.burst(wx,.081+abs(stats.wall),-d+.19,onWall?'star':'dust',slide>.1?6:2);
+   }
+   const strip=street.walls.find(w=>w.d-d>3.9&&w.d-d<13&&x*w.s>2.65);
+   const prompt=$('action');
+   prompt.hidden=!threat&&!strip||onWall||stats.stun>.54;
+   if(!prompt.hidden){
+     let cmd,description;
+     if(strip&&fast>.38){
+       cmd=touch?'↑ Swipe':'Space';description='Wall run';
+     }else if(threat){
+       const dodge=threat.move==='dodge',duck=threat.move==='slide';
+       cmd=dodge?(threat.x>0?'← Left':'Right →'):duck?(touch?'↓ Swipe':'S · Slide'):(touch?'↑ Swipe':'Space');
+       description=labels[threat.type];
+     }else {cmd=touch?'Hold + ↑':'W + Space';description='Wall run'}
+     $('move').textContent=cmd;$('obstacle').textContent=description;
+     const eta=strip?(strip.d-d-3.9)/max(speed,5):closest;
+     prompt.style.setProperty('--fill',min(1,max(0,1-eta/1.46)));
+     prompt.classList.toggle('now',strip?strip.d-d<10:closest<(threat.move==='dodge'?.96:.63));
+   }
+   $('alert').hidden=t>until||!prompt.hidden;
+   if(!$('alert').hidden){$('alert').textContent=message;$('alert').className=color}
+   $('combo').hidden=stats.chain<2;$('combo').textContent='×'+stats.chain+' COMBO';
+ }
+ // Project an AI runner onto the safe side of traffic, or pose it for a jump or slide.
+ function guide(lane,d){
+   let target=lane,jump=0,slide=0;
+   for(const h of street.hazards){
+     const z=h.m-d;
+     if(z>8||z< -3.65||abs(h.x-target)>h.r+.57)continue;
+     if(h.move==='dodge'){
+       const a=h.x-h.r-.67,b=h.x+h.r+.67;
+       target=a< -3.84?b:b>3.84?a:abs(target-a)<abs(target-b)?a:b;
+     }else if(h.move==='slide')slide=max(slide,min(1,(3.5-abs(z))*.68));
+     else jump=max(jump,1-(z/3.43)**2);
+   }
+   return {target,jump,slide};
+ }
+ return {reset,stats,update,takeoff,guide};
+}

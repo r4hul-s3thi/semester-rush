@@ -211,7 +211,7 @@ export function student(index){
    const j=Math.floor(t), f=t-j, p=a[(j+7)%8],q=a[j%8],r=a[(j+1)%8],s=a[(j+2)%8];
    return q+.5*f*((r-p)+f*((2*p-5*q+4*r-s)+f*(3*(q-r)+s-p)));
  }
- function pose(t,run,fast,air,slide,lean,trip=0,win=0,loss=0){
+ function pose(t,run,fast,air,slide,lean,trip=0,win=0,loss=0,vault=0,wall=0){
    const cycle=t*4/PI, stride=sin(t), bob=cos(t*2-1.38);
    const drive=run*(1-air)*(1-slide)*(1-trip)*(1-win);
    const sway=drive*stride;
@@ -220,6 +220,11 @@ export function student(index){
    spine.rotation.set(-.25*run-.14*fast+.85*slide-.09*air-.82*trip+.18*win,-.33*sway-.43*slide,-.13*lean-.24*trip);
    head.rotation.set(.12*run-.5*slide+.41*trip+.037*bob,-.55*spine.rotation.y,.045*stride);
    spine.rotation.x-=loss*.36;
+   pelvis.rotation.z+=.58*wall-.35*vault;
+   spine.rotation.z+=.19*wall-.16*vault;
+   spine.rotation.x-=.59*vault;
+   spine.rotation.y+=.74*vault;
+   head.rotation.z-=.48*wall-.33*vault;
    head.rotation.x-=loss*.22;
    eyes.scale.y=sin(t*.44)>.992||loss>.82?.06:1;
    fringe.rotation.x=.08*bob*run;
@@ -237,6 +242,7 @@ export function student(index){
      let h=at(hips,a)*drive*(1+.19*fast), k=at(knees,a)*drive;
      h+=air*(s===1?1.53:-.48)+slide*(s===1?1.48:2.04)+trip*(s*.6+.5);
      k-=air*(s===1?1.09:1.67)+slide*(s===1?.075:1.64)+trip*(1.32+s*.56);
+     h+=vault*(s===1?.29:1.52);k-=.61*vault;
      thigh.rotation.set(h,slide*.32,s*(.032+.24*air+.22*slide));
      shin.rotation.x=k;
      foot.rotation.x=at(toes,a)*drive-h-k-air*.67+slide*1.07;
@@ -246,6 +252,10 @@ export function student(index){
      upper.rotation.set(-.16*run-.95*hand-.42*slide-air*s*.78+.72*trip+win*.27,0,s*(.16+.08*run+.75*air+.42*slide+.82*trip+2.25*win));
      lower.rotation.set(.19+drive*(1.05-.29*pump)+.42*slide+.69*air+.22*trip+.33*win,-s*.26,-s*.12);
      upper.rotation.x+=loss*.52;
+     const plant=Math.max(0,wall*s)+(s===1?vault:0);
+     upper.rotation.z+=(s*.65-upper.rotation.z)*plant;
+     upper.rotation.x+=(.69-upper.rotation.x)*plant;
+     lower.rotation.x*=1-.81*plant;
    }
  }
  return {root,pose,edge,mesh};

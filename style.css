@@ -73,7 +73,7 @@ kbd{font: .85em Barlow;text-transform:uppercase;background:#e1e6ed;min-width:5em
 #primary span{font-size:3.3em}
 #secondary{margin-top:1.3em;font:2em Barlow;border-bottom:2px solid}
 #play{color:white;pointer-events:none;font-size:clamp(8px,1.15vh,14px)}
-.sun{background:radial-gradient(ellipse at 79% 2%,#fff7cd70,transparent 30%);mix-blend-mode:screen}
+.sun{background:radial-gradient(ellipse at 79% 2%,#fff7cd38,transparent 30%);mix-blend-mode:screen}
 #streak{background:repeating-conic-gradient(from 10deg at 50% 42%,#fffa 0deg,transparent .24deg,transparent 5.4deg,#fff7 5.46deg,transparent 5.9deg,transparent 9deg);mask-image:radial-gradient(ellipse 73% 61% at 50% 42%,transparent 54%,#000 100%);opacity:0}
 #pause{pointer-events:auto;position:absolute;right:var(--r);top:var(--t)}
 #nameplate,.timer,#progress,#tip,#cue{position:absolute;display:flex;align-items:center}
@@ -168,3 +168,49 @@ kbd{font: .85em Barlow;text-transform:uppercase;background:#e1e6ed;min-width:5em
  #modal.result .sheet{max-width:47vw}
 }
 
+
+.college{position:absolute;left:49%;bottom:-.85em;transform:translateX(-50%) rotate(-6deg) skew(-9deg);background:var(--ink);color:var(--sun);font:2.36em Condensed;padding:.13em 1em .2em;letter-spacing:.18em;white-space:nowrap}
+#items,#combo,#action,#alert{display:flex;align-items:center;position:absolute;transform:skew(-5deg);white-space:nowrap}
+#items{top:calc(var(--t) + 6.7em);left:var(--l);gap:.43em}
+#items span{display:flex;align-items:center;gap:.32em;padding:.25em .52em;background:#14203ee6;color:#e1e5f1;border-radius:.38em;font:1.75em Condensed;border:.12em solid #fff9;text-transform:uppercase;box-shadow:0 .15em #12172d5c}
+#items .got{background:var(--sun);border-color:var(--ink);color:var(--ink)}
+#items .got:after{content:'✓'}
+#combo{top:calc(var(--t) + 3.88em);left:var(--l);color:var(--sun);font:2.97em Bangers;letter-spacing:.06em;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
+#action,#alert{bottom:max(4.7vh,env(safe-area-inset-bottom));left:50%;translate:-50%;font:2.55em Condensed;background:var(--ink);border:solid .14em var(--ink);border-radius:.46em;box-shadow:0 .14em var(--ink);text-transform:uppercase}
+#action span{padding:.17em .66em}
+#action b{padding:.19em .68em;color:var(--ink);background:var(--paper);border-radius:.28em}
+#action.now b,#alert.good{background:var(--sun);color:var(--ink)}
+#action:after{position:absolute;content:'';height:.12em;bottom:-.045em;left:2%;width:96%;transform-origin:0 50%;transform:scaleX(var(--fill));background:var(--sun);border-radius:1em}
+#alert{padding:.12em .67em;font:3.65em Bangers;letter-spacing:.04em;transform:skew(-6deg) rotate(-3deg);border-radius:.2em}
+#alert.oops{background:#ba3222;color:white}
+#mix{margin:1.35em 0 2em;display:grid;gap:1em}
+#mix label{display:grid;gap:.5em;grid-template-columns:3.2em 1fr 2.2em;align-items:center;font:2em Condensed;text-transform:uppercase;text-align:left}
+#mix input{accent-color:#e74c1b;cursor:pointer;min-width:0;width:100%;height:1.5em}
+#mix output{text-align:right}
+#sound:not(.muted) .cross,#sound.muted .wave{display:none}
+#summary{font:1.9em Condensed;margin:.5em auto 1em;letter-spacing:.04em;text-transform:uppercase}
+#keys:empty{display:none}
+#modal.paused .sheet{font-size:min(1.05vh,1.89vw,12px)}
+@media(orientation:portrait){
+ .college{font-size:min(2.14em,2vh);bottom:-.81em}
+ #items{left:50%;translate:-50%;top:calc(var(--t) + 10.4em)}
+ #combo{top:calc(var(--t) + 5.1em)}
+ #action,#alert{bottom:max(9.7vh,env(safe-area-inset-bottom))}
+ #action{font-size:min(5.48vw,24px)}
+ #alert{font-size:min(7.7vw,34px)}
+ .utilities{gap:6px}
+ .utilities .icon{font-size:clamp(11px,3.36vw,16px)}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .timer{right:calc(var(--r) + 55px);left:auto;translate:none}
+ #progress{right:calc(var(--r) + 55px);left:auto;translate:none;top:calc(var(--t) + 6.15em)}
+ #track{width:min(13vw,10em)}
+ #modal.paused .sheet{font-size:1.46vh}
+ #mix{margin:.7em 0;gap:.24em}
+ #mix label{font-size:2.35em}
+ .utilities{gap:5px}
+ #controls span{display:none}#controls{padding:0}
+ .college{font-size:max(9px,2.36em)}
+ #items{top:calc(var(--t) + 6.25em)}
+ #items span{font-size:1.56em}
+}
