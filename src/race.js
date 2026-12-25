@@ -5,7 +5,21 @@ import {level,floorAt} from './routes.js';
 import {shop,pitBay} from './street.js';
 const {max,min,abs}=Math;
 const names=['ID card','Hall ticket','Pen'];
-const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'Attendance kitni hai?',senior:'Intro de, junior!',dog:'Stray dog',cow:'Cow crossing',auto:'Auto!',chai:'Chai cart',cable:'LAN cable'};
+const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'ID card dikhao!',senior:'Intro de, bro!',dog:'Stray dog',cow:'Cow crossing',auto:'Side de, bhai!',chai:'Garam chai!',cable:'LAN cable'};
+const lines={
+ prof:['Roll call first!','ID card dikhao!','Attendance 74%!','Late entry closed!','Lab record kahan?','Viva pending hai!'],
+ senior:['Intro de, bro!','Chai pila pehle!','Notes bhej de!','Treat kab dega?','Party baki hai!','Senior ko salaam!'],
+ proxy:['Proxy laga de!','Sign mera bhi!','Row 3, seat 7!','Roll 42 bol!','Attendance bachao!'],
+ auto:['Side de, bhai!','Janla? ₹20!','Meter down!','Horn bajaya na!'],
+ chai:['Garam chai!','Last cup hai!','Cut le, bhai!','₹10 pehle!'],
+ dog:['Bhow! Bhag!','Gate guard #2!','Tez bhag!'],
+ cow:['Road mera hai!','Horn mat baja!','Slow down!']
+};
+const pickLine=(type,prev='')=>{
+ const pool=lines[type];if(!pool)return '';
+ const choices=pool.length>1?pool.filter(s=>s!==prev):pool;
+ return choices[Math.floor(Math.random()*choices.length)];
+};
 const $=id=>document.getElementById(id);
 Object.assign(labels,{proxy:'Proxy laga de!',paint:'Wet paint',clothes:'Laundry',desk:'Exam desk'});
 export function race(street,fx,touch,stage){
@@ -37,6 +51,7 @@ export function race(street,fx,touch,stage){
    $('play').classList.remove('rush');
    wall=wallAge=vaultAt=until=nextDust=0;
    street.reset();fx.reset();
+   for(const h of street.hazards){const s=pickLine(h.type,h.line);if(s)h.line=s}
    stats.kit=kit;
    for(const [i,el] of [...$('items').children].entries()){
      const has=!!(kit&(1<<i));el.classList.toggle('got',has);if(has)stats.items++;
@@ -139,7 +154,7 @@ export function race(street,fx,touch,stage){
      const wet=h.type==='water'||h.type==='paint';
      fx.burst(wx,wet?.19:1.31,-d,wet?'water':'paper',wet?42:10);
      audio.sound(wet?'water':'hit');
-     alert(h.quip,'oops',t,1.12);
+     alert(h.line||h.quip,'oops',t,1.12);
      if(level===4&&h.type==='prof'){stats.stun=1.9;audio.sound('whistle')}
    }
    if(t>=nextDust&&speed>5){
@@ -156,7 +171,7 @@ export function race(street,fx,touch,stage){
      }else if(threat){
        const dodge=threat.move==='dodge',duck=threat.move==='slide';
        cmd=dodge?(threat.x>0?'← Left':'Right →'):duck?(touch?'↓ Swipe':'S · Slide'):(touch?'↑ Swipe':'Space');
-       description=labels[threat.type];
+       description=threat.line||labels[threat.type];
        if(vehicle==='cycle'&&duck&&!touch)cmd='S · Duck';
      }else {cmd=touch?'Hold + ↑':'W + Space';description='Wall run'}
      $('move').textContent=cmd;$('obstacle').textContent=description;
