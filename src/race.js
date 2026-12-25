@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {audio} from './audio.js';
-import {bend} from './course.js';
+import {bend, bearing} from './course.js';
 import {level,floorAt} from './routes.js';
+import {shop,pitBay} from './street.js';
 const {max,min,abs}=Math;
 const names=['ID card','Hall ticket','Pen'];
 const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'Attendance kitni hai?',senior:'Intro de, junior!',dog:'Stray dog',cow:'Cow crossing',auto:'Auto!',chai:'Chai cart',cable:'LAN cable'};
@@ -9,13 +10,21 @@ const $=id=>document.getElementById(id);
 Object.assign(labels,{proxy:'Proxy laga de!',paint:'Wet paint',clothes:'Laundry',desk:'Exam desk'});
 export function race(street,fx,touch,stage){
  const stats={};
- const gold=new T.MeshBasicMaterial({color:0xffcc24}),tea=new T.MeshBasicMaterial({color:0x8a4518});
- const cupG=new T.CylinderGeometry(.27,.2,.46,14),teaG=new T.CylinderGeometry(.23,.23,.04,14),earG=new T.TorusGeometry(.14,.045,6,14);
- const cups=street.hazards.filter((h,i)=>h.move!=='dodge'&&i%4===1).map(h=>{
-   const o=new T.Group(),top=new T.Mesh(teaG,tea),ear=new T.Mesh(earG,gold),d=h.m+2.4;
-   top.position.y=.25;ear.position.x=.3;o.add(new T.Mesh(cupG,gold),top,ear);
-   o.position.set(h.x+bend(d),.85+floorAt(d),-d);stage.add(o);return {o,d,x:h.x};
+ const pitStops=street.hazards.filter((h,i)=>h.move!=='dodge'&&i%4===1).map((h,idx)=>{
+   const food=idx%2===1,side=h.x<0?-1:1,d=h.m+2.4,price=food?15:10;
+   const shopName=food?'Dahibara Express':'Chai Tapri',label=food?'₹15 · ALOODAM':'₹10 · CHAI';
+   const stall=shop(food?1:5),bay=pitBay(label,food?'#3bf0c2':'#ffd028');
+   stall.position.set(side*5.55+bend(d),.12+floorAt(d),-d);
+   stall.rotation.y=-side*1.12-bearing(d);
+   bay.position.set(side*2.55+bend(d),floorAt(d),-d);
+   bay.rotation.y=-bearing(d);
+   stage.add(stall,bay);
+   return {stall,bay,d,x:side*2.55,side,price,shopName,food};
  });
+ function payTag(text){
+   const tag=document.createElement('div');tag.className='pitTag';tag.textContent=text;
+   tag.onanimationend=()=>tag.remove();$('play').append(tag);
+ }
  function nearMiss(t){
    stats.hitstop=.035;audio.chime(stats.nears++);if(touch)navigator.vibrate?.(15);
    const tag=document.createElement('div');tag.className='nearTag';tag.textContent='+NEAR MISS';
@@ -23,8 +32,8 @@ export function race(street,fx,touch,stage){
  }
  let message='',color='',until=0,wall=0,wallAge=0,vaultAt=0,nextDust=0;
  function reset(kit=0){
-   Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0,rush:0,smash:0,hitstop:0,nears:0});
-   for(const c of cups){c.taken=false;c.o.visible=true}
+   Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0,rush:0,smash:0,hitstop:0,nears:0,spent:0});
+   for(const p of pitStops){p.taken=false;p.bay.visible=true;p.stall.visible=true}
    $('play').classList.remove('rush');
    wall=wallAge=vaultAt=until=nextDust=0;
    street.reset();fx.reset();
@@ -32,7 +41,7 @@ export function race(street,fx,touch,stage){
    for(const [i,el] of [...$('items').children].entries()){
      const has=!!(kit&(1<<i));el.classList.toggle('got',has);if(has)stats.items++;
    }
-   for(const it of street.items)it.taken=!!(kit&(1<<it.id));
+   for(const it of street.items){it.taken=!!(kit&(1<<it.id));it.bay.visible=!it.taken}
    $('alert').hidden=$('action').hidden=$('combo').hidden=true;
  }
  function alert(text,kind,now,duration=.96){
@@ -73,18 +82,27 @@ export function race(street,fx,touch,stage){
    stats.car=0;
    let threat=null,closest=Infinity;
    stats.rush=max(0,stats.rush-dt);$('play').classList.toggle('rush',stats.rush>0);
-   for(const c of cups){
-     c.o.rotation.y=t*3;
-     if(c.taken||vehicle==='car'||abs(c.d-d)>.9||abs(c.x-x)>1)continue;
-     c.taken=true;c.o.visible=false;stats.rush=4;stats.smash=1;
-     audio.sound('item');fx.burst(wx,1.2,-d,'star',24);alert('Chai Rush!','good',t,1.2);
+   for(const p of pitStops){
+     p.stall.visible=p.d>d-16&&p.d<d+112;
+     p.bay.visible=!p.taken&&p.d>d-4&&p.d<d+92;
+     if(p.taken||vehicle==='car'||abs(p.d-d)>2.2||p.side*x<1.0)continue;
+     p.taken=true;p.bay.visible=false;stats.rush=4;stats.smash=1;stats.spent+=p.price;
+     stats.hitstop=.045;stats.boost=1.05;if(touch)navigator.vibrate?.(20);
+     audio.sound('item');fx.burst(wx,1.2,-d,'star',24);
+     payTag('−₹'+p.price+' · '+p.shopName);
+     alert(p.food?'Dahibara Rush!':'Chai Rush!','good',t,1.25);
    }
    for(const item of street.items){
-     if(item.taken||abs(item.d-d)>.9||abs(item.x-x)>1.1)continue;
-     item.taken=true;item.o.visible=false;stats.items++;stats.kit|=1<<item.id;
+     if(!item.taken&&!item.warned&&item.d-d>6&&item.d-d<24){
+       item.warned=true;alert(item.shopName+' ahead '+(item.side>0?'→':'←'),'good',t,1.1);
+     }
+     if(item.taken||abs(item.d-d)>2.4||item.side*x<.95)continue;
+     item.taken=true;item.bay.visible=false;stats.items++;stats.kit|=1<<item.id;stats.spent+=item.price||0;
+     stats.hitstop=.055;stats.boost=1.05;if(touch)navigator.vibrate?.(25);
      $('items').children[item.id].classList.add('got');
-     audio.sound('item');fx.burst(wx,1.38,-d,'star',22);
-     alert(names[item.id]+'  +1','good',t,1.28);
+     audio.sound('item');fx.burst(wx,1.38,-d,'star',26);
+     payTag('−₹'+item.price+' · '+item.itemName+'!');
+     alert(item.shopName+' · '+names[item.id],'good',t,1.45);
    }
    for(const h of street.hazards){
      const ahead=h.m-d,edge=abs(h.x-x)-h.r-(vehicle==='bike'?.346:.214);

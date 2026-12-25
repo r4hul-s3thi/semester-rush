@@ -358,6 +358,12 @@ body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
 .swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--sun),0 2px 0 var(--ink);transform:scale(1.12)}
 #wardrobe .surprise{background:linear-gradient(#ffe951,#ffbb08);color:var(--ink);margin-top:4px}
 
+/* v7: Roadside shop pitstop pay popup */
+.pitTag{position:absolute;left:50%;top:35%;translate:-50% 0;pointer-events:none;white-space:nowrap;font:clamp(20px,4.2vmin,42px) Bangers;color:#8aff9e;-webkit-text-stroke:1px var(--ink);text-shadow:3px 3px var(--ink);animation:pitPop .95s ease-out forwards}
+@keyframes pitPop{0%{transform:scale(.6);opacity:1}30%{transform:scale(1.1) translateY(-14px);opacity:1}100%{transform:translateY(-64px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pitTag{animation-duration:.6s!important;translate:-50% 0}}
+
+
 @media(orientation:portrait){
  #speedo{bottom:max(2.6vh,env(safe-area-inset-bottom));padding:.14em .5em}
  #speedo b{font-size:min(9vw,34px)}

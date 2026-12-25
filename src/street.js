@@ -78,7 +78,7 @@ export function arch(){
  box(ink,0,5.2,0,9.6,1.52,.63);
  box(white,0,6.01,0,10.24,.21,1.37);box(brick,0,6.17,0,10.33,.14,1.4);
  box(white,0,4.41,0,10,.17,1);
- sign('IIT MAHURA','#132d54','#ffe196',0,5.2,.33,9.15,1.5,0,0,'HOSTEL ROAD    •    ACADEMIC BLOCK   ↑');
+ sign('CGU MAHURA','#132d54','#ffe196',0,5.2,.33,9.15,1.5,0,0,'BIDYANAGAR  •  BACK GATE  •  JANLA   ↑');
  for(const s of [-1,1])for(let i=0;i<3;i++){
    box(gold,s*(3.67-i*.24),5.22,.38,.13,.55,.08,0,0,-.28);
  }
@@ -231,24 +231,30 @@ export function person(prof=false,shirt=0xc83d39){
  }
  shadow(root,0,.015,1.15,.63);return bake();
 }
-function shop(index){
- const {box,tube,oval,root,sign,bake}=model();
- const copy=index===1,spice=index===2;
- const c=copy?0x177d91:spice?0xda3123:0xe95919;
- const title=['CHAI ADDA','XEROX & PRINT','MAGGI POINT'][index];
- const titlecolor=['#b92f14','#08657a','#be281e'][index];
- const secondary=['CUTTING CHAI   •   ₹10','NOTES   •   SPIRAL BINDING','MASALA   •   EXTRA CHEESE'][index];
+const shopDefs=[
+ {title:'RESTRO77',bg:'#9f2222',fg:'#fff4c9',c:0xc9352b,sub:'BACK GATE  •  ROLLS & SHAKES',badge:'QUICK BITES',kind:'food'},
+ {title:'DAHIBARA EXPRESS',bg:'#0b6d67',fg:'#ffec9b',c:0x0f8a81,sub:'CGU FOOD COURT  •  ALOODAM',badge:'ALOODAM  •  ₹15',kind:'food'},
+ {title:'MAHAVEER GENERAL',bg:'#b35412',fg:'#fff5d8',c:0xe2721e,sub:'MAIN ROAD JANLA  •  DAILY NEEDS',badge:'SNACKS & WATER',kind:'food'},
+ {title:'ONE STOP CORNER',bg:'#133d82',fg:'#ffdf6b',c:0x1b56b8,sub:'PATASAHANIPUR  •  ADMIT CARD',badge:'PRINT  •  ₹10',kind:'copy'},
+ {title:'VERMA BOOK STORE',bg:'#15633e',fg:'#fff7d6',c:0x1c8754,sub:'MAHURA  •  PEN & NOTES',badge:'PEN  •  ₹10',kind:'copy'},
+ {title:'CHAI TAPRI',bg:'#a13518',fg:'#ffe89d',c:0xd95620,sub:'CUTTING CHAI  •  ₹10',badge:'CHAI  •  ₹10',kind:'food'},
+ {title:'CGU GATE XEROX',bg:'#0c5b6e',fg:'#fff5d8',c:0x147d94,sub:'ID CARD COPY  •  LAMINATION',badge:'COPY  •  ₹5',kind:'copy'}
+];
+export function shop(def){
+ const cfg=typeof def==='number'?shopDefs[def%shopDefs.length]:def;
+ const {box,tube,root,sign,bake}=model();
+ const copy=cfg.kind==='copy',c=cfg.c;
  box(ink,0,.22,0,3.65,.3,2.15);box(0x533b3d,0,1.48,-.97,3.65,2.74,.16);
  box(c,0,.674,.697,3.56,1.093,.66);
  box(0xffca4b,0,1.21,.716,3.69,.106,.83);
  box(ink,0,2.94,0,3.82,.24,2.17);
  box(c,0,3.39,.879,3.68,.86,.22);
- sign(title,titlecolor,'#fff4c9',0,3.39,1.006,3.65,.85,0,0,secondary);
- sign(copy?'1 PAGE  •  ₹1':spice?'2 MINUTES*':'CHAI  •  ₹10','#192b42','#ffd25b',0,.69,1.04,2.68,.53);
+ sign(cfg.title,cfg.bg,cfg.fg,0,3.39,1.006,3.65,.85,0,0,cfg.sub);
+ sign(cfg.badge,'#192b42','#ffd25b',0,.69,1.04,2.68,.53);
  for(const s of [-1,1]){
    box(ink,s*1.695,1.838,.831,.084,2.1,.103);
    box(0xffbf23,s*1.695,1.79,.831,.093,.125,.119);
-   sign(title,titlecolor,'#ffec90',1.826*s,2.384,0,1.972,.6,s*PI/2);
+   sign(cfg.title,cfg.bg,'#ffec90',1.826*s,2.384,0,1.972,.6,s*PI/2);
    box(c,1.794*s,2.39,0,.055,.661,1.99);
  }
  for(let i=0;i<13;i++){
@@ -275,9 +281,22 @@ function shop(index){
    }
    for(let j=0;j<3;j++)tube([red,gold,mint][j],.74+j*.283,1.477,.75,.118,.402,.118);
  }
- const vendor=person(false,spice?mint:white);vendor.position.set(.42,.19,.073);root.add(vendor);
+ const vendor=person(false,copy?0xffea94:white);vendor.position.set(.42,.19,.073);root.add(vendor);
  shadow(root,-.49,0,5.8,4.21);
  return bake();
+}
+export function pitBay(label,accent='#ffd028'){
+ const root=new T.Group();
+ const tex=paint(256,384,(g,w,h)=>{
+   g.fillStyle=accent+'33';g.fillRect(0,0,w,h);
+   g.strokeStyle=accent;g.lineWidth=14;g.strokeRect(10,10,w-20,h-20);
+   g.fillStyle=accent;g.font='bold 44px Anton';g.textAlign='center';g.textBaseline='middle';
+   g.fillText(label,w/2,h*.36,w-32);
+   g.fillText('▲',w/2,h*.68);
+ });
+ const m=new T.Mesh(plate,new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+ m.rotation.x=-PI/2;m.position.y=.028;m.scale.set(2.55,5.1,1);root.add(m);
+ return root;
 }
 function laundry(){
  const b=model();
@@ -419,11 +438,16 @@ export function street(scene){
  }
  if(urban())add(arch(),0,25);
  for(const m of urban()?[35,80,87,94,101,143,194,235,242,249,284,341,388,395,402,463,501,532,582,608]:[])if(m<distance-16)special.push({o:flags(scene,m),d:m});
- const shops=[shop(0),shop(1),shop(2)];
+ const shops=[0,1,2,3,4,5].map(shop);
+ const itemShops=[
+   {idx:6,label:'₹5 · COPY',shopName:'CGU Gate Xerox',itemName:'ID copy',price:5,accent:'#38e8ff'},
+   {idx:3,label:'₹10 · PRINT',shopName:'One Stop Corner',itemName:'Admit card',price:10,accent:'#ffd028'},
+   {idx:4,label:'₹10 · PEN',shopName:'Verma Book Store',itemName:'Exam pen',price:10,accent:'#52f59a'}
+ ];
  const rickshaw=auto();
  const people=[person(false,red),person(false,0x157195),person(false,mint),person(false,gold)];
  for(const [j,[m,s]] of markets.entries()){
-   add(shops[j%3].clone(),s*6.69,m,-s*.94,.14);
+   add(shops[j%shops.length].clone(),s*6.69,m,-s*.94,.14);
    const shopper=add(people[(j+1)%4].clone(),s*5.07,m+1.69,-s*1.16,.14);
    crowd.push({o:shopper,m,s,j});
    if(j%2===1)add(rickshaw.clone(),s*6,m-3.51,-s*.45,.142);
@@ -438,8 +462,10 @@ export function street(scene){
  for(const [type,d,lane,w] of lanes(layout)){
    const id=['id','hall','pen'].indexOf(type);
    if(id!==-1){
-     const o=add(item(id),lane,d,0,1.13);
-     items.push({id,d,x:lane,o});continue;
+     const cfg=itemShops[id],side=lane<0?-1:1;
+     const stall=add(shop(cfg.idx),side*5.65,d,-side*1.1,.12);
+     const bay=add(pitBay(cfg.label,cfg.accent),side*2.55,d,0,0);
+     items.push({id,d,x:side*2.55,side,shop:stall,bay,o:bay,shopName:cfg.shopName,itemName:cfg.itemName,price:cfg.price});continue;
    }
    if(type==='wall'){
      const o=add(wallRunStrip(lane),lane*4.34,d);
@@ -457,7 +483,7 @@ export function street(scene){
  }
  function reset(){
    for(const h of hazards){h.done=false;h.warned=false;h.hit=false;h.m=h.d;h.x=h.lane}
-   for(const it of items){it.taken=false;it.o.visible=true}
+   for(const it of items){it.taken=false;it.warned=false;it.bay.visible=true;it.shop.visible=true}
  }
  function frame(travel,t,carPassenger=false){
    gait.value=t;
@@ -467,10 +493,11 @@ export function street(scene){
      place(o,s*5.18,m+2.49+sin(t*.74+j)*.77,.145+.018*abs(sin(t*5+j)),-s*1.02+.3*cos(j+t));
    }
    for(const it of items){
-     it.o.visible=!it.taken&&it.d>travel-1&&it.d<travel+65;
-     if(it.o.visible){
-       place(it.o,it.x,it.d,1.15+sin(t*3.66)*.14,.59*sin(t*2));
-       it.o.rotation.z=it.id===2?.38:.12*sin(2.9*t);
+     it.shop.visible=it.d>travel-16&&it.d<travel+115;
+     it.bay.visible=!it.taken&&it.d>travel-4&&it.d<travel+92;
+     if(it.bay.visible){
+       const s=1+.05*sin(t*5.2);
+       it.bay.scale.set(s,1,s);
      }
    }
    for(const h of hazards){
