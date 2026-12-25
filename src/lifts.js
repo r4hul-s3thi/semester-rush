@@ -3,18 +3,23 @@ import {vehicle} from './vehicles.js';
 import {auto} from './street.js';
 import {audio} from './audio.js';
 import {bend,bearing} from './course.js';
+import {urban} from './routes.js';
 const {sin,min,max,PI}=Math;
 const {lerp,damp}=T.MathUtils;
 const sat=x=>max(0,min(1,x));
 function ease(x){x=sat(x);return x*x*(3-2*x)}
 const $=id=>document.getElementById(id);
-const pickups=[
+const firstOffers=[
  {kind:'bike',name:"Friend’s bike",hint:'Fast · dodge traffic',start:3,last:19,drop:55},
  {kind:'car',name:"Senior’s car",hint:'Safe · may get stuck',start:73,last:88,drop:133.5},
  {kind:'cycle',name:"Junior’s cycle",hint:'Tap to pedal',start:175,last:197,drop:237}
 ];
+const pickups=[...firstOffers,
+ {...firstOffers[2],start:317,last:337,drop:382},
+ {...firstOffers[0],start:479,last:498,drop:519}
+];
 export function lifts(scene,fx,touch){
- const fleet=pickups.map(p=>vehicle(scene,p.kind));
+ const fleet=firstOffers.map(p=>vehicle(scene,p.kind));
  const queue=auto();scene.add(queue);
  const ui=$('lift'),button=$('rideButton'),anchor=new T.Vector3();
  let i,mode,age,side,selected,rig,gap,weight,hop,crank,energy,held,jam,wait,tail,exitX,hit,finishTilt,enterX;
@@ -29,7 +34,7 @@ export function lifts(scene,fx,touch){
    Object.assign(r,{kind:'',active:false,locked:false,canQueue:false,car:false,power:0,cam:0,yaw:0,roll:0,count:0,vx:0,vd:0,near:false,offering:false,wide:false,autoLane:null});
  }
  function open(x){
-   selected=pickups[i];rig=fleet[i];side=x>1.12?-1:1;
+   selected=pickups[i];rig=fleet[firstOffers.findIndex(p=>p.kind===selected.kind)];side=x>1.12?-1:1;
    const car=selected.kind==='car';
    gap=car?2.04:1.16;
    weight=energy=wait=hop=helperTime=finishTilt=0;jam=hit=false;
@@ -65,6 +70,7 @@ export function lifts(scene,fx,touch){
    r.kind='';r.active=r.locked=r.car=jam=false;weight=hop=0;
  }
  function step(dt,d,x,ready,grounded){
+   if(!urban())return;
    age+=dt;
    if(mode==='none'&&i<pickups.length&&d>=pickups[i].start-3&&ready)open(x);
    if(!selected)return;

@@ -1,17 +1,23 @@
 import {audio} from './audio.js';
 import {bend} from './course.js';
+import {level} from './routes.js';
 const {max,min,abs}=Math;
 const names=['ID card','Hall ticket','Pen'];
 const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'Attendance kitni hai?',senior:'Intro de, junior!',dog:'Stray dog',cow:'Cow crossing',auto:'Auto!',chai:'Chai cart',cable:'LAN cable'};
 const $=id=>document.getElementById(id);
+Object.assign(labels,{proxy:'Proxy laga de!',paint:'Wet paint',clothes:'Laundry',desk:'Exam desk'});
 export function race(street,fx,touch){
  const stats={};
  let message='',color='',until=0,wall=0,wallAge=0,vaultAt=0,nextDust=0;
- function reset(){
+ function reset(kit=0){
    Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0});
    wall=wallAge=vaultAt=until=nextDust=0;
    street.reset();fx.reset();
-   for(const el of $('items').children)el.classList.remove('got');
+   stats.kit=kit;
+   for(const [i,el] of [...$('items').children].entries()){
+     const has=!!(kit&(1<<i));el.classList.toggle('got',has);if(has)stats.items++;
+   }
+   for(const it of street.items)it.taken=!!(kit&(1<<it.id));
    $('alert').hidden=$('action').hidden=$('combo').hidden=true;
  }
  function alert(text,kind,now,duration=.96){
@@ -53,7 +59,7 @@ export function race(street,fx,touch){
    let threat=null,closest=Infinity;
    for(const item of street.items){
      if(item.taken||abs(item.d-d)>.9||abs(item.x-x)>1.1)continue;
-     item.taken=true;item.o.visible=false;stats.items++;
+     item.taken=true;item.o.visible=false;stats.items++;stats.kit|=1<<item.id;
      $('items').children[item.id].classList.add('got');
      audio.sound('item');fx.burst(wx,1.38,-d,'star',22);
      alert(names[item.id]+'  +1','good',t,1.28);
@@ -87,10 +93,11 @@ export function race(street,fx,touch){
      if(stats.stun>.15)continue;
      h.hit=true;
      stats.chain=0;stats.hits++;stats.impact=1;stats.stun=h.type==='water'?.57:1.04;
-     const wet=h.type==='water';
+     const wet=h.type==='water'||h.type==='paint';
      fx.burst(wx,wet?.19:1.31,-d,wet?'water':'paper',wet?42:10);
      audio.sound(wet?'water':'hit');
      alert(h.quip,'oops',t,1.12);
+     if(level===4&&h.type==='prof'){stats.stun=1.9;audio.sound('whistle')}
    }
    if(t>=nextDust&&speed>5){
      nextDust=t+(slide>.1||onWall?.041:.123);

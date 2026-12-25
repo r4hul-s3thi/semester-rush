@@ -248,3 +248,58 @@ kbd{font: .85em Barlow;text-transform:uppercase;background:#e1e6ed;min-width:5em
  #lift{font-size:7.3px;bottom:max(6vh,env(safe-area-inset-bottom));width:19.5em}
  .rideCard{padding:.62em .88em .96em}
 }
+
+#routes{padding:0 .8em;text-transform:uppercase}
+#startLabel{font-size:3.62em}
+#stageTag,#arrival,#security{position:absolute;text-align:center;white-space:nowrap}
+#stageTag{right:var(--r);top:calc(var(--t) + 3.7em);border-radius:.41em;padding:.22em .71em;font:1.74em Condensed;text-transform:uppercase;background:#101a33df;color:#ffda54;transform:skew(-6deg)}
+#arrival{left:50%;top:16%;translate:-50%;background:#111c37;color:var(--sun);box-shadow:0 .09em 0 #ff722c;transform:rotate(-4deg) skew(-6deg);padding:.07em .5em;border:solid .04em white;font:clamp(30px,min(8vw,9vh),110px) Bangers;letter-spacing:.06em}
+#arrival small{display:block;font:.28em Condensed;color:white;text-transform:uppercase;letter-spacing:.22em}
+#security{bottom:var(--b);left:50%;translate:-50%;padding:.55em .9em;background:#101a33f7;color:white;border:.12em solid white;box-shadow:0 .19em var(--ink);border-radius:.62em;font:clamp(14px,2.27vh,25px) Condensed;min-width:14em;text-transform:uppercase}
+.gauge{height:.33em;background:#465579;margin-top:.37em;border-radius:1em;overflow:hidden}
+#suspicion{display:block;background:#ff583e;height:100%}
+#stealth{pointer-events:auto;display:block;background:linear-gradient(#ffe65b,#ffb61d);color:var(--ink);padding:.31em 1em;width:100%;border-radius:.31em;margin-top:.4em;font:1.21em Condensed;min-height:38px}
+#replay{font:1.63em Barlow;color:#124878;text-decoration:underline;margin-left:1em;padding:.65em 0}
+#rating{display:flex;justify-content:center;gap:.64em;margin-bottom:1.2em;font:1.83em Condensed;text-transform:uppercase;color:#565f74}
+#rating span{border-radius:.33em;padding:.26em .52em;background:#e4e8ef}
+#rating .earned{color:#19223a;background:var(--sun)}
+#mapList{display:grid;grid-template-columns:repeat(2,1fr);gap:1.4em;margin:2em 0 2.7em}
+#mapList button{position:relative;text-align:left;background:#172543;color:white;padding:1.34em 1.6em;border-radius:.83em;border:.25em solid #101833;box-shadow:0 .34em #101833;transform:skew(-4deg)}
+#mapList b{display:block;font:2.78em Condensed;white-space:pre;line-height:1.2}
+#mapList small{display:block;font:1.59em Condensed;color:#cde3ff;margin:.36em 0}
+#mapList strong{font:1.66em Barlow;color:var(--sun)}
+#mapList .chosen{background:#ffcd25;color:var(--ink)}
+#mapList .chosen :is(strong,small){color:#733200}
+#mapList button:disabled{background:#36435a;cursor:default;opacity:.77}
+#mapList button:disabled strong{color:#c1d1e5}
+#modal.mapMode .sheet{width:min(92vw,77em);font-size:min(1.11vw,1.23vh,14px)}
+#modal.mapMode .start{width:45%;margin:auto}
+#modal.result .sheet{font-size:min(1.03vh,1vw,12px)}
+#cue{font-size:min(3.36em,4.68vw);white-space:normal;width:max-content;max-width:90vw;text-align:center}
+body[data-stage="1"] .sun{background:#25558523;mix-blend-mode:multiply}
+body[data-stage="5"] .timer small{font-size:0}
+body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
+@media(orientation:portrait){
+ #stageTag{display:none}
+ #modal.result .sheet{font-size:min(.93vh,1.86vw)}
+ #modal.mapMode .sheet{font-size:min(1.9vw,.92vh);width:min(91vw,50em);padding:3em}
+ #mapList{grid-template-columns:1fr;gap:1.1em}
+ #mapList button{padding:1em 1.2em}
+ #mapList small{font-size:1.75em}
+ #mapList strong{position:absolute;right:1em;top:1.28em}
+ #mapList b{font-size:2.63em}
+ #modal.mapMode .start{height:7.5em}
+ #security{bottom:max(5vh,env(safe-area-inset-bottom));font-size:min(4.47vw,22px)}
+ #arrival{top:67%;font-size:min(12vw,9vh)}
+ #routes{font-size:clamp(10px,3vw,14px)}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #stageTag{display:none}
+ #modal.mapMode .sheet{font-size:min(1.19vw,1.31vh);width:84em;padding:2.5em 3.8em}
+ #modal.result .sheet{font-size:1.47vh}
+ #modal.mapMode #mapList{gap:1.07em;margin:1em auto}
+ #modal.mapMode #mapList button{padding:.76em 1.2em}
+ #mapList small{font-size:1.84em}
+ #security{bottom:3vh;font-size:12px;left:auto;right:var(--r);translate:none}
+ #arrival{top:18%;font-size:8vh}
+}

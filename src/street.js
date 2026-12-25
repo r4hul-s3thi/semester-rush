@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {paint, markets, bend, bearing} from './course.js';
+import {level,distance,floorAt,lanes,urban} from './routes.js';
 const {PI,sin,cos,abs,min,max}=Math;
 const ink=0x18223b, gold=0xffbc15, red=0xe53c27, mint=0x04837d, white=0xfff6db,
   steel=0x9ab3bc, black=0x17182a, tan=0xf4c497, brick=0xb84b2b, glass=0x466880;
@@ -36,8 +37,9 @@ export function model(){
  function sign(text,bg,fg,x,y,z,w,h,ry=0,rx=0,sub=''){
    const ratio=w/h,key=[text,bg,fg,ratio,sub].join('|');
    if(!textures.has(key)){
-     const height=256,width=Math.round(height*min(6,ratio));
+     const height=text.startsWith('B ')?96:256,width=Math.round(height*min(6,ratio));
      const tex=paint(width,height,(g,W,H)=>{
+       if(H!==256){g.scale(H/256,H/256);W*=256/H;H=256}
        g.fillStyle=bg;g.fillRect(0,0,W,H);
        g.lineWidth=6;g.strokeStyle=fg;g.strokeRect(11,11,W-22,H-22);
        g.textAlign='center';g.textBaseline='middle';g.font=(sub?'138':'159')+'px Anton';
@@ -58,7 +60,7 @@ export function model(){
  }
  return {root,sign,bake,box:(...a)=>part(cube,...a),oval:(...a)=>part(ball,...a),tube:(...a)=>part(drum,...a)};
 }
-function arch(){
+export function arch(){
  const {box,tube,sign,root,bake}=model();
  for(const s of [-1,1]){
    box(brick,s*5.18,2.47,0,1.2,4.94,1.24);
@@ -188,7 +190,7 @@ function spool(){
 }
 
 // Characters in the street face the camera. The lecturing professor carries a grade book.
-function person(prof=false,shirt=0xc83d39){
+export function person(prof=false,shirt=0xc83d39){
  const {box,oval,tube,root,bake}=model(),skin=0xc97d4c, cloth=prof?0xfceaba:shirt;
  for(const s of [-1,1]){
    tube(ink,s*.111,.455,0,.095,.793,.104,0,0,.075*s);
@@ -277,7 +279,26 @@ function shop(index){
  shadow(root,-.49,0,5.8,4.21);
  return bake();
 }
-function water(){
+function laundry(){
+ const b=model();
+ for(const s of [-1,1]){
+   b.box(ink,4.36*s,1.17,0,.093,2.34,.093);
+   b.box(gold,4.36*s,.143,0,.35,.278,.38);
+ }
+ b.box(black,0,2.14,0,8.77,.032,.032);
+ for(let j=-5;j<=5;j++){
+   const x=j*.78,c=[mint,0xffea81,white,0x4875c8,red][(j+5)%5];
+   b.box(c,x,1.75,0,.49,.766,.06);
+   b.box(ink,x,2.071,.04,.217,.081,.023);
+   for(const s of [-1,1]){
+     b.box(c,x+s*.302,1.966,0,.142,.28,.065,0,0,.23*s);
+     b.box(0xd49439,x+s*.182,2.15,.026,.039,.164,.115);
+   }
+ }
+ b.sign('↓  DUCK  ↓','#17213d','#ffdf55',0,1.782,.075,1.78,.396);
+ return b.bake();
+}
+function water(spill=false){
  const root=new T.Group();
  const tex=paint(512,384,(g,w,h)=>{
    const grad=g.createLinearGradient(0,0,0,h);
@@ -294,6 +315,15 @@ function water(){
  });
  const patch=new T.Mesh(plate,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.87,depthWrite:false}));
  patch.rotation.x=-PI/2;patch.position.y=.018;patch.scale.set(4.24,2.75,1);root.add(patch);
+   if(spill){
+     const tin=model();
+     patch.material.color.setHex(0xff5275);
+     tin.tube(steel,1.21,.225,.02,.241,.452,.241);
+     tin.tube(0xe12c53,1.21,.23,.02,.246,.368,.246);
+     tin.tube(0xfd6390,1.21,.451,.02,.216,.006,.216);
+     tin.sign('PAINT','#fff7db','#bb153c',1.21,.23,.27,.347,.157);
+     root.add(tin.bake());
+   }
  return root;
 }
 function cart(){
@@ -356,13 +386,14 @@ const layout=[
   ['barrier',299,1.43,5.49],['rail',311,0,8.92]
 ];
 const types={
+  proxy:[.49,'dodge','Proxy laga de!'],paint:[1.64,'jump','Wet paint!'],desk:[.6,'vault','Wrong bench!'],clothes:[1,'slide','Laundry day!'],
   barrier:[.4,'vault','Roadworks!'],rail:[.36,'slide','Bonk!'],cow:[1.19,'dodge','Moo-ve over!'],
   dog:[.64,'jump','Campus security!'],water:[1.8,'jump','Chappal mode!'],auto:[.83,'dodge','Meter down!'],
   senior:[.43,'dodge','Treat toh de!'],prof:[.46,'dodge','Attendance kitni hai?'],
   cable:[1.64,'jump','LAN party!'],chai:[1.04,'dodge','Chai pe charcha!']
 };
 const place=(obj,x,d,y=0,ry=0)=>{
- obj.position.set(x+bend(d),y,-d);obj.rotation.y=ry-bearing(d);
+ obj.position.set(x+bend(d),y+floorAt(d),-d);obj.rotation.y=ry-bearing(d);
 };
 function flags(scene,d){
  const points=[],colors=[],line=[];
@@ -386,8 +417,8 @@ export function street(scene){
  function add(o,x,d,angle=0,y=0){
    place(o,x,d,y,angle);scene.add(o);props.push({o,d});return o;
  }
- add(arch(),0,25);
- for(const m of [35,80,87,94,101,143,194,235,242,249,284])special.push({o:flags(scene,m),d:m});
+ if(urban())add(arch(),0,25);
+ for(const m of urban()?[35,80,87,94,101,143,194,235,242,249,284,341,388,395,402,463,501,532,582,608]:[])if(m<distance-16)special.push({o:flags(scene,m),d:m});
  const shops=[shop(0),shop(1),shop(2)];
  const rickshaw=auto();
  const people=[person(false,red),person(false,0x157195),person(false,mint),person(false,gold)];
@@ -398,12 +429,13 @@ export function street(scene){
    if(j%2===1)add(rickshaw.clone(),s*6,m-3.51,-s*.45,.142);
    if(j%3===0)add(people[j%4].clone(),s*5.48,m-2.21,-s*.9,.14);
  }
- for(const d of [22,82,139,215,276,316]){
+ for(const d of urban()?[22,82,139,215,276,316,359,448,482,536,604]:[]){
+   if(d>distance)continue;
    const b=model();
    for(let i=-5;i<=5;i++)b.box(white,.742*i,.003,0,.392,.004,2.46);
    add(b.bake(),0,d);
  }
- for(const [type,d,lane,w] of layout){
+ for(const [type,d,lane,w] of lanes(layout)){
    const id=['id','hall','pen'].indexOf(type);
    if(id!==-1){
      const o=add(item(id),lane,d,0,1.13);
@@ -416,7 +448,9 @@ export function street(scene){
    const [r,move,quip]=types[type];
    const o=({barrier:()=>barrier(w,false),rail:()=>barrier(w,true),cow:()=>animal(true),
      dog:()=>animal(false),auto:()=>rickshaw.clone(),prof:()=>person(true),senior:()=>people[0].clone(),
-     water,chai:cart,cable:spool})[type]();
+     water,chai:cart,cable:spool,proxy:()=>people[2].clone(),paint:()=>water(true),
+     clothes:laundry,desk:()=>{const b=model();b.box(0xbb6a33,0,.81,0,w,.119,.74);b.box(0x864322,0,.53,0,w,.46,.12);
+       for(const s of [-1,1])b.box(ink,s*(w*.5-.13),.4,0,.1,.8,.65);b.sign('JUMP','#813626','#fff7b3',0,.56,.082,1.44,.37);return b.bake()}})[type]();
    add(o,lane,d);
    hazards.push({type,d,lane,x:lane,m:d,r:w?w/2:r,move,quip,o,
      front:type==='auto'?1.21:type==='water'?.86:type==='chai'?.52:.26});

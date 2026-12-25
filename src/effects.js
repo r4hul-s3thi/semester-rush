@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {bend} from './course.js';
+import {floorAt,level} from './routes.js';
 const {sin,cos,PI}=Math;
 export function atmosphere(scene,renderer){
  const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -54,7 +55,7 @@ export function atmosphere(scene,renderer){
  function draw(camera,speed,t,impact,near){
    if(!q){renderer.render(scene,camera);return}
    u.time.value=t;u.speed.value=speed;u.hit.value=impact;u.rush.value=near;
-   u.sun.value=.73+.14*sin(t*1.6)+.11*cos(t*2);
+   u.sun.value=[.55,.03,.96,.84,.24,.73][level]+.1*sin(t*1.6)+.07*cos(t*2);
    renderer.setRenderTarget(target);renderer.render(scene,camera);
    renderer.setRenderTarget(null);renderer.render(post,ortho);
  }
@@ -65,6 +66,7 @@ export function atmosphere(scene,renderer){
  const pool=Array.from({length:n},()=>({life:0}));
  let cursor=0;
  function burst(x,y,z,kind,count){
+   y+=floorAt(-z);
    for(let j=0;j<count;j++){
      const p=pool[cursor++%n],a=Math.random()*PI*2,k=Math.random();
      const splash=kind==='water',dust=kind==='dust',note=kind==='paper';
@@ -85,13 +87,13 @@ export function atmosphere(scene,renderer){
      if(p.y<0||p.life<=0){p.life=0;continue}
      emit(p.x,p.y,p.z,p.w,p.h,p.life*9,p.c);
    }
-   const amount=q?66:23;
+   const amount=level===1?12:level===4?22:q?66:23;
    for(let j=0;j<amount&&i<n;j++){
-     const z=d+((j*18.32-d+500)%52)-3;
+     const z=d+((j*18.32-d+720)%52)-3;
      const a=j*12.13+t*.94, y=1.3+3.9*(.5+.5*sin(a*.313+j));
      const x=bend(z)+5.96*cos(j*5.41)+sin(a);
      const w=j%7===0?.133:j%3?.037:.019;
-     emit(x,y,-z,w,w*(j%7===0?1.29:.57),a,j%7===0?0xfffce4:j%3?0xffcb38:0xffffba);
+     emit(x,y+floorAt(z),-z,w,w*(j%7===0?1.29:.57),a,j%7===0?0xfffce4:j%3?(level===3?0xf76a90:0xffcb38):0xffffba);
    }
    chips.count=i;chips.instanceMatrix.needsUpdate=true;if(chips.instanceColor)chips.instanceColor.needsUpdate=true;
  }

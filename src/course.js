@@ -1,14 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
 const {PI,sin,cos}=Math;
-export const distance=320;
+import {level,distance,route,urban} from './routes.js';
+export {distance};
 // All distances are measured along the street in metres. Keep the long sightlines
 // at either end straight, and ease the avenue around the old market.
 export function bend(m){
+ if(!urban())return 0;
+ if(m>320)return (level===3?1:-1)*8*(1-cos(2*PI*Math.min(1,(m-320)/(distance-320))));
  const a=Math.max(0,Math.min(1,(m-36)/244));
- return 7.3*(1-cos(2*PI*a))+2.2*sin(4*PI*a)*sin(PI*a);
+ return (level===3?-.8:1)*(7.3*(1-cos(2*PI*a))+2.2*sin(4*PI*a)*sin(PI*a));
 }
 export const bearing=m=>Math.atan((bend(m+1)-bend(m-1))*.5);
-export const markets=[[9,-1],[17,1],[45,-1],[74,1],[91,-1],[106,1],[120,-1],[147,1],[165,-1],[177,1],[211,-1],[240,1],[268,-1],[286,1]];
+export const markets=[];
 const storefront=(s,m)=>markets.some(([d,side])=>s===side && Math.abs(d-m)<5.2);
 export function paint(w,h,draw){
  const canvas=document.createElement('canvas'); canvas.width=w;canvas.height=h;
@@ -17,12 +20,15 @@ export function paint(w,h,draw){
  return t;
 }
 export function campus(scene,sky,tree){
- let seed=42;
+ let seed=42+level*178;
+ markets.length=0;
+ if(level===1||level===5)for(let j=0;j<2;j++)for(const [d,s] of [[9,-1],[17,1],[45,-1],[74,1],[91,-1],[106,1],[120,-1],[147,1],[165,-1],[177,1],[211,-1],[240,1],[268,-1],[286,1]])markets.push([d+j*320,j?-s:s]);
+ if(level===3)markets.push([49,-1],[108,1],[286,-1],[390,1],[491,-1]);
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  scene.background=sky;
- scene.fog=new T.FogExp2(0xffeddf,.0104);
- scene.add(new T.HemisphereLight(0xfff4eb,0xa8b2ec,1.7));
- const sun=new T.DirectionalLight(0xffe1a1,2.42);
+ scene.fog=new T.FogExp2([0xffe5c0,0x97baca,0xffde9c,0xfff5db,0xffedd9,0xffeddf][level],level===1?.017:level===2?.014:.0104);
+ scene.add(new T.HemisphereLight([0xffe4b6,0xbedeff,0xffdeba,0xf3fffb,0xfff9ec,0xfff4eb][level],0xa8b2ec,1.7));
+ const sun=new T.DirectionalLight(level===1?0xb0dbff:0xffe1a1,[2.3,1.3,2.1,2.66,1.76,2.42][level]);
  sun.position.set(20,26,-14);scene.add(sun);
  // Batch architectural details and greens by 40 m section.
  const groups=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(1);
@@ -95,12 +101,13 @@ export function campus(scene,sky,tree){
    }
    g.putImageData(pix,0,0);
  });
- road.wrapT=T.RepeatWrapping;road.repeat.y=23;road.anisotropy=8;
- const ribbon=new T.PlaneGeometry(9.22,414,1,414).rotateX(-PI/2).translate(0,0,-178);
+ road.wrapT=T.RepeatWrapping;road.repeat.y=(distance+124)/18;road.anisotropy=8;
+ const ribbon=new T.PlaneGeometry(9.22,distance+124,1,distance+124).rotateX(-PI/2).translate(0,0,-distance/2-33);
  const coords=ribbon.attributes.position;
  for(let i=0;i<coords.count;i++)coords.setX(i,coords.getX(i)+bend(-coords.getZ(i)));
- scene.add(new T.Mesh(ribbon,new T.MeshBasicMaterial({map:road})));
- box(0,-.21,-163,200,.34,415,0x81b13d,bearing(163));
+ const asphalt=new T.Mesh(ribbon,new T.MeshBasicMaterial({map:road,color:level===1?0x718fa7:0xffffff}));
+ asphalt.name='asphalt';asphalt.visible=level!==0&&level!==4;scene.add(asphalt);
+ if(level!==1)box(0,-.21,-distance/2,200,.34,distance+150,0x81b13d,0);
  const bark=new T.MeshBasicMaterial({map:tree,alphaTest:.51,side:T.DoubleSide});
  const plane=new T.PlaneGeometry(1,1);
  // Build reusable sprays of foliage. Overlap angled planes for depth along the path.
@@ -182,7 +189,7 @@ export function campus(scene,sky,tree){
    }
  }
  for(const s of [-1,1]){
-   for(let j=0;j<12;j++){
+   for(let j=0;j<distance/32+2;j++){
      const z=12-j*32+(s===1?0:-11),x=s*(14+rand()*4);
      if(j%4!==2)block(s,x,z,6+(j%3),2+j%3,colors[(j+(s===1?1:0))%4]);
      if(j%3===0){
@@ -193,29 +200,31 @@ export function campus(scene,sky,tree){
      box(pole,3.24,z,.108,6.48,.108,0x293549);
      box(pole-s*.55,6.45,z,1.2,.09,.11,0x293549);
      box(pole-s,6.35,z,.62,.11,.39,0xffefd0);
-     if(j<11&&s===1)for(let k=0;k<3;k++)cable([pole+.09*k,6.16-k*.21,z],[(storefront(s,32-z)?9.55:5.6)+.09*k,6.16-k*.21,z-32],.86);
+     if(j<distance/32+1&&s===1)for(let k=0;k<3;k++)cable([pole+.09*k,6.16-k*.21,z],[(storefront(s,32-z)?9.55:5.6)+.09*k,6.16-k*.21,z-32],.86);
      panel(banner,pole-.63*s,4.05,z,1.19,2.38,-s*.25);
      box(pole-.58*s,5.27,z,1.39,.055,.09,blue);
    }
-   for(let j=0;j<41;j++){
+   for(let j=0;j<distance/9+7;j++){
      const z=22-j*9+rand()*2,x=(6.7+rand()*3.5)*s,h=6.8+rand()*4;
-     if(!storefront(s,-z)&&j%6!==2)batch('trees',plane,bark,x,h*.5,z,h*1.41,h,1,j%4===0?0xffc070:j%3?0xffffff:0xffdfb5);
+     const treeX=level===0||level===4?s*Math.max(Math.abs(x),5.2+h*.62):x;
+     if(!storefront(s,-z)&&j%6!==2)batch('trees',plane,bark,treeX,h*.5,z,h*1.41,h,1,j%4===0?0xffc070:j%3?0xffffff:0xffdfb5);
      batch('trees',plane,bark,x*2,h*.57,z-3,h*2,h*1.18,1,0xadcac9,-s*.65);
      for(let i=0;i<7;i++){
        const a=z+i*1.4;
        if(!storefront(s,-a))batch('shrubs',plane,bushes,x,.55,a,3.9,1.58+rand()*.94,1,[0xffffff,0xe7ed9d,0x92b6bd][i%3],-s*(.3+rand()*.9));
      }
    }
-   for(let i=0;i<370;i++){
+   for(let i=0;i<distance+66;i++){
      const z=24-i;
      box(4.62*s,.076,z,.26,.245,1.025,i%2?0xffd353:0x29283b);
      box(7.1*s,.019,z,4.8,.24,1.035,i%2?0xd6ad91:0xd5af93);
-     if(storefront(s,-z))continue;
+     if(storefront(s,-z)||level===0||level===4||(level===3&&i%111<69))continue;
      batch('border',plane,bushes,s*5.88,.36,z,2.24,1.24+rand()*.39,1,0xc4dc8d,-s*(.5+rand()*.6));
      batch('flowers',plane,blooms,s*5.46,.31,z+.1,1.63,.78+rand()*.38,1,0xffffff,-s*(.85+rand()*.76));
      box(s*5.28,.095,z,1.21,.09,1,0x385225);
    }
  }
+ if(level!==5){
  // Reverse view in the introduction.
  box(0,5.08,21,43,10.25,5,0xe88250);
  for(let j=0;j<3;j++){
@@ -263,7 +272,7 @@ export function campus(scene,sky,tree){
  panel(dial,0,16.37,Z+3.75,4.88,4.88);
  const sign=paint(1024,160,(g,w,h)=>{
    g.fillStyle='#1c3153';g.fillRect(0,0,w,h);g.strokeStyle='#ffd44a';g.lineWidth=9;g.strokeRect(10,10,w-20,h-20);
-   g.font='92px Condensed';g.fillStyle='#fffbeb';g.textAlign='center';g.fillText('IIT MAHURA    •    EXAM BLOCK',512,110);
+   g.font='92px Condensed';g.fillStyle='#fffbeb';g.textAlign='center';g.fillText('IIT MAHURA    •    '+route.goal.toUpperCase(),512,110,960);
  });
  panel(sign,0,4.9,-distance,9.8,1.53);
  for(const s of [-1,1]){
@@ -272,6 +281,7 @@ export function campus(scene,sky,tree){
  }
  box(0,5.77,-distance,11.45,.22,1.39,cream);box(0,4.12,-distance,10.88,.15,1.26,cream);
  for(let j=0;j<36;j++)for(let k=0;k<2;k++)box((j-17.5)*.25,.006,-distance+.25*k,.25,.01,.25,(j+k)%2?0xfdf5db:0x232744);
+ }
  for(const {geo,mat,objects} of groups.values()){
    const m=new T.InstancedMesh(geo,mat,objects.length);
    objects.forEach(([transform,color],i)=>{m.setMatrixAt(i,transform);m.setColorAt(i,color)});

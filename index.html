@@ -27,6 +27,9 @@
   <span title="Pen"><svg><use href="#pen"/></svg>Pen</span>
  </div>
  <div id="combo" hidden></div>
+ <div id="stageTag"></div>
+ <div id="security" hidden><div id="sense"></div><div class="gauge"><i id="suspicion"></i></div><button id="stealth"></button></div>
+ <div id="arrival" hidden><small>Welcome to</small>IIT MAHURA</div>
  <aside id="lift" hidden>
   <div class="rideCard">
    <svg viewBox="0 0 44 32" aria-hidden="true">
@@ -51,6 +54,7 @@
 <main id="home" hidden>
  <div class="art"></div><div class="shade"></div><div id="motes"></div>
  <div class="utilities">
+  <button id="routes" class="icon"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg> Maps</button>
   <button id="sound" class="icon" aria-label="Sound settings"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wave" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg></button>
   <button id="controls" class="icon" aria-label="Controls"><svg><use href="#pad"/></svg><span>Controls</span></button>
   <button id="fullscreen" class="icon" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg></button>
@@ -89,7 +93,7 @@
    <button id="female" type="button" aria-pressed="false"><i class="face girl"></i><b>Female</b><svg><use href="#check"/></svg></button>
   </div>
   <label class="rename"><span>Name</span><input id="name" type="text" value="Shrikant" aria-label="Runner name" spellcheck="false" autocomplete="off" enterkeyhint="done"><svg><use href="#pen"/></svg></label>
-  <button class="start" type="submit"><span>Start run</span><svg><use href="#go"/></svg></button>
+  <button class="start" type="submit"><span id="startLabel">Hostel Rush</span><svg><use href="#go"/></svg></button>
  </form>
  <a id="credit" href="https://www.instagram.com/r4hul.py/" target="_blank" rel="noopener noreferrer" aria-label="Vibe coded by r4hul.py on Instagram (opens in a new tab)">
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -107,6 +111,8 @@
   <span id="kicker">B.Tech · Exam day</span><h2 id="headline"></h2><p id="detail"></p>
   <div id="record" hidden><b id="yourTime"></b><span id="best"></span></div>
   <div id="summary" hidden></div>
+  <div id="rating" hidden></div>
+  <div id="mapList" hidden></div>
   <div id="keys"></div>
   <div id="mix" hidden>
    <label>Music <input id="music" type="range" min="0" max="100"><output for="music"></output></label>
@@ -114,6 +120,7 @@
   </div>
   <button class="start" id="primary"></button>
   <button id="secondary"></button>
+  <button id="replay" hidden>Replay stage</button>
  </div>
 </section>
 <script type="module" src="./src/game.js"></script>

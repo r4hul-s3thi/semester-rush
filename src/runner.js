@@ -13,7 +13,8 @@ const styles = [
  [0xfff7dd,0xed412b,0x334967,0xd47840,0x221c27,0x2c5c98],
  [0xda3768,0x292849,0x392c4a,0xaf542a,0x301d26,0xff8053],
  [0x26b9a3,0xffbf19,0x24304a,0xf6a05a,0x39202a,0xeeeede],
- [0xe85227,0x185678,0x353450,0xbe6336,0x181429,0x24243c]
+ [0xe85227,0x185678,0x353450,0xbe6336,0x181429,0x24243c],
+ [0xb39361,0x70533e,0x7f6543,0xc57740,0x171931,0x272333]
 ];
 
 // A single indexed skinned surface and an inverted hull per runner.
@@ -144,12 +145,14 @@ export function student(index){
  }
  for(const s of [-1,1]){
    cord(spine,0xe73328,[[.079*s,.476,-.07],[.063*s,.398,-.126],[0,.31,-.151]],.009);
+   if(index===6)continue;
    cord(spine,ink,[[.145*s,.182,.1],[.16*s,.21,-.075],[.148*s,.398,-.101],[.133*s,.47,-.052],[.138*s,.476,.069],[.15*s,.373,.155]],.022,12);
    cord(spine,pack,[[.15*s,.342,-.105],[.147*s,.44,-.091],[.127*s,.49,.005],[.135*s,.474,.081],[.145*s,.388,.166]],.018,10);
  }
  pad(badge,sole,0,-.054,-.014,.043,.058,.006);
  pad(badge,0x294674,0,-.022,-.023,.041,.011,.003);
  // Pack: piping, two zipper compartments, hanging pull, tag and stitched bolt.
+ if(index!==6){
  cord(bag,ink,[[-.063,0,.033],[0,.051,.033],[.063,0,.033]],.012);
  pad(bag,ink,0,-.196,.054,.181,.227,.094);
  pad(bag,pack,0,-.193,.078,.183,.218,.105);
@@ -161,8 +164,9 @@ export function student(index){
  pad(bag,trim,.093,-.271,.264,.008,.024,.005);
  pad(bag,ink,0,-.111,.213,.059,.047,.011);
  cord(bag,0xffdb3e,[[.019,-.077,.228],[-.015,-.111,.228],[.011,-.11,.228],[-.016,-.144,.228]],.009,7);
+ }
  for(const s of [-1,1]){
-   pad(bag,ink,s*.18,-.301,.087,.021,.068,.057);
+   if(index!==6)pad(bag,ink,s*.18,-.301,.087,.021,.068,.057);
    const thigh=bone(pelvis,s*.093,-.02,0,'thigh'+s), shin=bone(thigh,0,-.42,0,'shin'+s);
    const foot=bone(shin,0,-.407,0,'ankle'+s);
    legs.push({thigh,shin,foot,s});
@@ -202,7 +206,7 @@ export function student(index){
  for(const m of [mesh,edge]){
    m.bind(skeleton,new T.Matrix4());m.frustumCulled=false;
  }
- if(index>1)root.scale.setScalar([1,1,1.04,.94,.98,1.01][index]);
+ if(index>1)root.scale.setScalar([1,1,1.04,.94,.98,1.01,1.08][index]);
  // Angles in radians. Catmull-Rom interpolation keeps heel recovery fluid.
  const hips=[.51,.05,-.47,-.69,-.49,.14,.97,1.01];
  const knees=[-.58,-.62,-.27,-.76,-1.69,-2.03,-1.65,-.94];
@@ -300,5 +304,11 @@ export function student(index){
    lower.rotation.x=mix(lower.rotation.x,.26,wave);
    lower.rotation.z=mix(lower.rotation.z,side*(.28+.37*sin(t*13)),wave);
  }
- return {root,pose,sit,flag,edge,mesh};
+ function sneak(value){
+   pelvis.position.y-=.193*value;
+   spine.rotation.x-=.34*value;
+   head.rotation.x+=.29*value;
+   for(const {thigh,shin} of legs){thigh.rotation.x+=.38*value;shin.rotation.x-=.73*value}
+ }
+ return {root,pose,sit,flag,sneak,edge,mesh};
 }

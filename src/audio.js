@@ -1,4 +1,6 @@
 // Original score and effects. All signals are created locally after a user gesture.
+import {level as mapIndex} from './routes.js';
+let rain;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const pitch=n=>440*2**((n-69)/12);
 const key='semester-rush.audio.2';
@@ -46,11 +48,15 @@ function start(){
      const src=ctx.createBufferSource();src.buffer=noise;src.loop=true;
      const filter=ctx.createBiquadFilter();filter.frequency.value=1110;
      wind=ctx.createGain();wind.gain.value=0;src.connect(filter).connect(wind).connect(fx);src.start();
+     rain=ctx.createGain();rain.gain.value=0;
+     const high=ctx.createBiquadFilter();high.type='highpass';high.frequency.value=1570;
+     src.connect(high).connect(rain).connect(fx);
      motor=ctx.createOscillator();motor.type='triangle';motor.frequency.value=91;
      engine=ctx.createGain();engine.gain.value=0;motor.connect(engine).connect(fx);motor.start();
      level();
    }
    ctx.resume().catch(()=>{});
+   rain.gain.setTargetAtTime(mapIndex===1?.104:0,ctx.currentTime,.16);
    playing=true;bus.gain.setTargetAtTime(.94,ctx.currentTime,.014);
    next=ctx.currentTime+.05;step=0;lastFoot=0;chirp=1;breath=2;
  }catch{playing=false}
@@ -66,6 +72,14 @@ function sound(kind,pan=0){
  if(!playing)return;
  const tone=(a,b,c,d,type,delay=0)=>voice(a,b,c,d,type,delay,fx,.006,pan);
  switch(kind){
+   case 'panic':
+     for(let i=0;i<3;i++){
+       const hz=(pan<0?214:274)*[1,1.45,1.2][i];
+       tone(hz,hz*.74,.16,.057,'triangle',i*.102);
+       tone(hz*2,hz*1.5,.13,.021,'sine',i*.102);
+     }break;
+   case 'whistle':for(const d of [0,.238]){tone(1750,2414,.278,.094,'sine',d);tone(1809,2484,.272,.048,'sine',d)}break;
+   case 'bell':for(const d of [0,.42,.84])for(const f of [726,1098,1462,2180])tone(f,f*.997,.97,.112,'sine',d);break;
    case 'bikeCall':case 'bikeStart':
      tone(73,kind==='bikeCall'?182:264,.48,.109,'sawtooth');tone(117,326,.3,.092,'triangle',.14);break;
    case 'carCall':case 'jam':case 'carStart':
@@ -103,32 +117,43 @@ const hook=[
   [74,0,78,81,0,86,85,81],[76,0,73,76,0,81,0,76],
   [79,0,83,81,79,0,74,71],[73,0,76,0,69,73,76,78]
 ];
+// Independent bass changes, phrase contours and accents for each location.
+const scores=[
+ [[48,53,45,43,48,50,53,43],[12,16,0,19,16,0,14,12, 19,0,16,12,14,0,19,16],'triangle',119],
+ [roots,null,'triangle',130],
+ [[45,45,41,40,45,43,41,40],[12,0,0,19,0,0,13,0, 0,12,15,0,19,0,0,7],'sine',105],
+ [[53,48,50,46,53,55,50,48],[19,16,12,0,21,19,16,14, 12,0,14,16,19,0,24,21],'triangle',138],
+ [[47,42,43,45,47,45,43,42],[12,19,15,19,24,19,15,19, 12,0,19,22,24,0,22,19],'sine',146],
+ [[50,46,48,45,50,53,48,45],[12,0,15,0,19,22,19,0, 24,19,0,17,15,12,0,7],'triangle',135]
+];
 function song(tempo){
  const now=ctx.currentTime;
+ const [bass,motif,wave]=scores[mapIndex];
  next=Math.max(next,now);
  while(next<now+.105){
-   const i=step%8,bar=Math.floor(step/8)%8,d=next-now,p=hook[bar][i];
+   const i=step%8,bar=Math.floor(step/8)%8,d=next-now,interval=motif?.[step%16];
+   const p=motif?(interval?bass[bar]+interval:0):hook[bar][i];
    if(i%2===0){
-     const b=pitch(roots[bar]-12+(i===6?7:0));
+     const b=pitch(bass[bar]-12+(i===6?7:0));
      voice(b,b,.29,.33,'triangle',d,music);
    }
-   if(i===0||i===3||i===4||i===7)voice(i%4?182:143,53,.194,.43,'sine',d,music);
+   if(['10011000','10011001','10000100','10111001','10101010','11001011'][mapIndex][i]==='1')voice(i%4?182:143,53,.194,.43,'sine',d,music);
    if(i===2||i===6){
      voice(225,164,.119,.19,'triangle',d,music);
      voice(2140,920,.127,.27,'noise',d,music);
    }
    voice(7630,4410,.091,i%2?.104:.046,'noise',d,music);
    if(p){
-     voice(pitch(p),pitch(p),.313,.177,'triangle',d,music,.004);
+     voice(pitch(p),pitch(p),.313,.177,wave,d,music,.004);
      voice(pitch(p+12),pitch(p+12),.137,.057,'sine',d,music);
      voice(pitch(p),pitch(p),.27,.042,'sine',d+.313,music,.008,.45);
    }
    step++;next+=30/tempo;
  }
 }
-function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle){
+function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle,chase){
  if(!ctx||!playing||ctx.state!=='running')return;
- song(123+Math.min(30,elapsed*.51)+pace*.9);
+ song(scores[mapIndex][3]+Math.min(32,elapsed*.107)+pace*.58+(chase?36:0));
  wind.gain.setTargetAtTime(.031+.008*pace,ctx.currentTime,.11);
  const bike=vehicle==='bike',car=vehicle==='car';
  const rpm=bike?84+pace*6.25:car?47+pace*3.83:75+nearCar*46;
@@ -137,7 +162,9 @@ function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle){
  const foot=Math.floor(beat/Math.PI);
  if(foot!==lastFoot&&ground&&pace>1){
    voice(market?142:114,54,.107,.164,'sine');
-   voice(market?1850:1170,343,.098,.196,'noise',0,fx,.003,foot%2?.15:-.15);
+   voice([2170,2950,1240,987,1810,1430][mapIndex],343,.098,.196,'noise',0,fx,.003,foot%2?.15:-.15);
+   if(mapIndex===1)voice(2920,4880,.129,.086,'noise',.034);
+   if(mapIndex===4||mapIndex===0)voice(223,101,.089,.074,'triangle',.072);
  }
  lastFoot=foot;
  if(t>breath&&!vehicle){
