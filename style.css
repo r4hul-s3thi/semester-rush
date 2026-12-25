@@ -293,7 +293,7 @@ body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
  #arrival{top:67%;font-size:min(12vw,9vh)}
  #routes{font-size:clamp(10px,3vw,14px)}
 }
-@media(orientation:landscape) and (max-height:540px){
+ @media(orientation:landscape) and (max-height:540px){
  #stageTag{display:none}
  #modal.mapMode .sheet{font-size:min(1.19vw,1.31vh);width:84em;padding:2.5em 3.8em}
  #modal.result .sheet{font-size:1.47vh}
@@ -303,3 +303,24 @@ body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
  #security{bottom:3vh;font-size:12px;left:auto;right:var(--r);translate:none}
  #arrival{top:18%;font-size:8vh}
 }
+
+#stars{position:absolute;top:var(--t);left:var(--l);z-index:2;padding:.45em .8em;font:clamp(13px,1.8vh,18px) Condensed,sans-serif;color:var(--sun);background:var(--ink);border:2px solid var(--paper);box-shadow:0 3px 0 #0008;transform:skewX(-7deg);white-space:nowrap}
+#home .start{transition:scale .25s cubic-bezier(.3,1.8,.5,1);animation:glow 2.8s ease-in-out infinite}
+#home .start:hover{scale:1.025}#home .start:active{scale:.97}
+@keyframes glow{50%{filter:brightness(1.08) drop-shadow(0 0 .9em #ffcc24aa)}}
+@media(prefers-reduced-motion:reduce){#home .start{animation:none;transition:none}.nearTag{animation-duration:.6s!important;translate:-50% 0}}
+#play.rush:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12vmin #ffcc24}
+.nearTag{position:absolute;left:50%;top:42%;translate:-50% 0;pointer-events:none;white-space:nowrap;font:clamp(22px,5vmin,52px) Bangers;color:var(--sun);-webkit-text-stroke:1px var(--ink);text-shadow:3px 3px var(--ink);animation:pop .7s ease-out forwards}
+@keyframes pop{from{transform:scale(.6)}to{transform:translateY(-70px);opacity:0}}
+#wardrobe{display:grid;gap:8px;margin:1em 0 2em}
+#wardrobe button,#share,#mapList .daily{font:max(14px,1.8em) Condensed;padding:.5em 1em;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 var(--ink);cursor:pointer}
+#wardrobe [aria-pressed=true],#mapList .daily{background:var(--sun);color:var(--ink)}
+#wardrobe button:disabled{opacity:.55;cursor:default}
+#mapList .daily{grid-column:1/-1;text-align:center}
+#share{margin-top:10px}
+#share[hidden]{display:none}
+#modal.result .sheet{max-height:calc(100dvh - 20px);overflow-y:auto}
+@media(orientation:portrait){#stars{top:calc(var(--t) + 58px)}}
+@media(orientation:landscape) and (max-height:540px){#stars{top:4px;font-size:11px;padding:.15em .6em}}
+@media(orientation:landscape) and (max-height:540px){#wardrobe{grid-template-columns:1fr 1fr;margin:.6em 0 1em}}
+.utilities #skins{width:auto;padding-inline:.6em}

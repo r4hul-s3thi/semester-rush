@@ -1,16 +1,31 @@
+import * as T from '../vendor/three.module.min.js';
 import {audio} from './audio.js';
 import {bend} from './course.js';
-import {level} from './routes.js';
+import {level,floorAt} from './routes.js';
 const {max,min,abs}=Math;
 const names=['ID card','Hall ticket','Pen'];
 const labels={barrier:'Barricade',rail:'Low rail',water:'Puddle',prof:'Attendance kitni hai?',senior:'Intro de, junior!',dog:'Stray dog',cow:'Cow crossing',auto:'Auto!',chai:'Chai cart',cable:'LAN cable'};
 const $=id=>document.getElementById(id);
 Object.assign(labels,{proxy:'Proxy laga de!',paint:'Wet paint',clothes:'Laundry',desk:'Exam desk'});
-export function race(street,fx,touch){
+export function race(street,fx,touch,stage){
  const stats={};
+ const gold=new T.MeshBasicMaterial({color:0xffcc24}),tea=new T.MeshBasicMaterial({color:0x8a4518});
+ const cupG=new T.CylinderGeometry(.27,.2,.46,14),teaG=new T.CylinderGeometry(.23,.23,.04,14),earG=new T.TorusGeometry(.14,.045,6,14);
+ const cups=street.hazards.filter((h,i)=>h.move!=='dodge'&&i%4===1).map(h=>{
+   const o=new T.Group(),top=new T.Mesh(teaG,tea),ear=new T.Mesh(earG,gold),d=h.m+2.4;
+   top.position.y=.25;ear.position.x=.3;o.add(new T.Mesh(cupG,gold),top,ear);
+   o.position.set(h.x+bend(d),.85+floorAt(d),-d);stage.add(o);return {o,d,x:h.x};
+ });
+ function nearMiss(t){
+   stats.hitstop=.035;audio.chime(stats.nears++);if(touch)navigator.vibrate?.(15);
+   const tag=document.createElement('div');tag.className='nearTag';tag.textContent='+NEAR MISS';
+   tag.onanimationend=()=>tag.remove();$('play').append(tag);
+ }
  let message='',color='',until=0,wall=0,wallAge=0,vaultAt=0,nextDust=0;
  function reset(kit=0){
-   Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0});
+   Object.assign(stats,{items:0,hits:0,chain:0,longest:0,slow:0,impact:0,stun:0,near:0,wall:0,vault:0,car:0,boost:0,rush:0,smash:0,hitstop:0,nears:0});
+   for(const c of cups){c.taken=false;c.o.visible=true}
+   $('play').classList.remove('rush');
    wall=wallAge=vaultAt=until=nextDust=0;
    street.reset();fx.reset();
    stats.kit=kit;
@@ -24,8 +39,8 @@ export function race(street,fx,touch){
    message=text;color=kind;until=now+duration;
  }
  function series(text,t,near){
-   stats.chain++;stats.longest=max(stats.longest,stats.chain);
-   if(near){stats.slow=.245;stats.near=1;audio.sound('near')}
+   stats.chain+=stats.rush>0?2:1;stats.longest=max(stats.longest,stats.chain);
+   if(near){stats.slow=.245;stats.near=1;audio.sound('near');nearMiss(t)}
    else audio.sound('clear');
    stats.boost=.68;
    alert(text,'good',t,.75);
@@ -57,6 +72,13 @@ export function race(street,fx,touch){
    const wx=x+bend(d);
    stats.car=0;
    let threat=null,closest=Infinity;
+   stats.rush=max(0,stats.rush-dt);$('play').classList.toggle('rush',stats.rush>0);
+   for(const c of cups){
+     c.o.rotation.y=t*3;
+     if(c.taken||vehicle==='car'||abs(c.d-d)>.9||abs(c.x-x)>1)continue;
+     c.taken=true;c.o.visible=false;stats.rush=4;stats.smash=1;
+     audio.sound('item');fx.burst(wx,1.2,-d,'star',24);alert('Chai Rush!','good',t,1.2);
+   }
    for(const item of street.items){
      if(item.taken||abs(item.d-d)>.9||abs(item.x-x)>1.1)continue;
      item.taken=true;item.o.visible=false;stats.items++;stats.kit|=1<<item.id;
@@ -91,6 +113,9 @@ export function race(street,fx,touch){
        fx.burst(wx,.41,-d,'star',9);continue;
      }
      if(stats.stun>.15)continue;
+     if(stats.rush>0&&stats.smash&&h.type!=='cow'&&h.type!=='auto'){
+       h.hit=true;stats.smash=0;fx.burst(wx,1,-d,'paper',24);audio.sound('clear');alert('Smashed it!','good',t,.9);continue;
+     }
      h.hit=true;
      stats.chain=0;stats.hits++;stats.impact=1;stats.stun=h.type==='water'?.57:1.04;
      const wet=h.type==='water'||h.type==='paint';

@@ -72,3 +72,18 @@ The renderer automatically reduces resolution, anti-aliasing and some effects wh
 All game paths are relative. There is no build step, server application or remote asset service.
 
 [Vibe coded by r4hul.py](https://www.instagram.com/r4hul.py/) · [Credits and licenses](CREDITS.md)
+
+## Voice clips (optional)
+
+Record MP3s into `assets/voices/`. Missing files are skipped silently. Suggested lines:
+
+| File | Line |
+|---|---|
+| syllabus.mp3 | भाई, सिलेबस क्या है? |
+| notes.mp3 | मेरे नोट्स! बस दो ही पन्ने! |
+| block.mp3 | भाई, गलत ब्लॉक! |
+| proxy.mp3 | प्रॉक्सी लगा दे! |
+| roll.mp3 | रोल नंबर याद है? |
+| one_night.mp3 | एक रात काफ़ी नहीं थी! |
+| wait.mp3 | अरे रुक जा! |
+| wrong_subject.mp3 | मैंने गलत सब्जेक्ट पढ़ लिया! |

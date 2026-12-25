@@ -15,6 +15,17 @@ const {sin,cos,PI,min,max,abs}=Math;
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v));
 const smooth=x=>{const s=clamp(x);return s*s*(3-2*s)};
 const {damp,lerp}=T.MathUtils;
+// New features keep their data under their own keys.
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const skins=[['Classic',0],['Lab Coat',3,0xf4f7ff,0x7fa6c9],['Fest Hoodie',6,0xe5387a,0x35205c],['Monsoon Raincoat',9,0xffd21f,0x17766f],['Exam Legend Gold',12,0xe7a600,0x101a33]];
+const skinKey='semester-rush.skin.1',dailyKey='semester-rush.daily.1';
+const day=(back=0)=>{const d=new Date(Date.now()-back*864e5);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
+const dailyStage=()=>[...day()].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%5;
+const clipIds=['syllabus','notes','block','proxy','roll','one_night','wait','wrong_subject'];
+let daily=false,clipDue=null,trail=[],nextSample=0,ghostData=null,ghost=null,shareText='';
+const ghosts=[];
+const stars=()=>progress.scores.slice(0,5).reduce((a,b)=>a+(b||0),0);
 const nameField=$('name'),canvas=$('scene'),touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 for(const slot of document.querySelectorAll('.face')){
  const img=new Image();img.alt='';img.src='./assets/faces.png';slot.append(img);
@@ -69,7 +80,9 @@ let progress={unlocked:0,selected:0,bests:[],scores:[],kit:0,endless:0,clocks:[0
 try{const p=JSON.parse(localStorage.getItem(campaignKey));if(p&&Array.isArray(p.scores))Object.assign(progress,p)}catch{}
 choice=progress.selected;
 function remember(){
- progress.selected=choice;$('startLabel').textContent=maps[choice].name;
+ if(!daily)progress.selected=choice;
+ $('startLabel').textContent=maps[choice].name;
+ $('stars').textContent='★ '+stars()+'/15  ·  '+Math.min(5,progress.unlocked+1)+'/5 maps';
  try{localStorage.setItem(campaignKey,JSON.stringify(progress))}catch{}
 }
 remember();
@@ -79,6 +92,8 @@ let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0,samples=0;
 const playTime=()=>state==='intro'||state==='running';
 function clearInput(){keys.clear();fingers.clear();rides?.release();pendingMove=null}
 function modal(kind,title,detail,action,other=''){
+ $('share').hidden=kind!=='result';$('share').textContent='Share score';
+ $('wardrobe').hidden=kind!=='skins';
  $('rating').hidden=kind!=='result'||level===5;
  $('mapList').hidden=kind!=='maps';$('modal').classList.toggle('mapMode',kind==='maps');
  $('replay').hidden=kind!=='result'||!advance;
@@ -106,6 +121,7 @@ function modal(kind,title,detail,action,other=''){
  $('primary').focus({preventScroll:true});
 }
 function home(){
+ if(daily){daily=false;choice=progress.selected}
  state='title';clearInput();audio.stop();remember();
  $('home').hidden=false;$('loading').hidden=$('play').hidden=$('modal').hidden=true;
 }
@@ -120,9 +136,28 @@ function showMaps(){
    badge.textContent=locked?'Locked':i===5?'GO':progress.scores[i]?'★'.repeat(progress.scores[i])+'☆'.repeat(3-progress.scores[i]):'Play';
    b.append(title,label,badge);b.onclick=()=>{choice=i;home()};$('mapList').append(b);
  });
+ const d=read(dailyKey,{}),b=document.createElement('button');
+ b.className='daily';b.textContent='Daily Exam: '+maps[dailyStage()].name+'  ·  streak '+(d.date===day()||d.date===day(1)?d.streak:0);
+ b.onclick=()=>{choice=dailyStage();start(null,true)};$('mapList').prepend(b);
  modal('maps','Choose a route','Finish each stage before the bell to unlock the next.','Back');
 }
 $('routes').onclick=showMaps;
+$('skins').onclick=()=>{
+ state='help';$('wardrobe').replaceChildren();
+ const have=stars(),now=read(skinKey,0);
+ skins.forEach(([name,need],i)=>{
+   const b=document.createElement('button');b.disabled=have<need;b.setAttribute('aria-pressed',i===now);
+   b.textContent=name+(have<need?'  ·  '+need+'★':i===now?'  ✓':'');
+   b.onclick=()=>{write(skinKey,i);$('skins').onclick()};$('wardrobe').append(b);
+ });
+ modal('skins','Campus wardrobe','Earn stars to unlock outfits.','Done');
+};
+$('share').onclick=async()=>{
+ try{
+   if(touch&&navigator.share)await navigator.share({text:shareText});
+   else{await navigator.clipboard.writeText(shareText);$('share').textContent='Copied!'}
+ }catch(e){if(e.name!=='AbortError')$('share').textContent='Copy failed'}
+};
 $('replay').onclick=()=>{choice=level;start()};
 $('controls').onclick=()=>{
  state='help';
@@ -150,7 +185,7 @@ function resume(){
 }
 $('pause').onclick=pause;
 $('primary').onclick=()=>{
- if(state==='result'){if(!advance)choice=level;start(advance?clockBase+elapsed:null)}
+ if(state==='result'){if(!advance)choice=level;start(advance?clockBase+elapsed:null,daily)}
  else if(state==='error')location.reload();
  else resume();
 };
@@ -316,7 +351,7 @@ function buildStage(){
  world=street(stage);decorate(stage);
  guard=level===2?security(stage,touch):null;
  climate=weather(scene,renderer);
- contest=race(world,fx,touch);
+ contest=race(world,fx,touch,stage);
  document.body.dataset.stage=level;
  backdrop(camera);
 }
@@ -333,16 +368,30 @@ const speech=[
 ];
 const bubblePos=new T.Vector3();
 let lost=0,lastTime=0;
-function start(carriedTime=null){
- buildStage();remember();
- clockBase=carriedTime??(level===5?0:Math.min(progress.clocks[level]??300,[0,51,135,183,257][level]));
+function start(carriedTime=null,isDaily=false){
+ daily=isDaily;buildStage();remember();
+ clockBase=carriedTime??(daily?[0,51,135,183,257][level]:level===5?0:Math.min(progress.clocks[level]??300,[0,51,135,183,257][level]));
  guard?.reset();$('security').hidden=$('arrival').hidden=true;
- contest.reset(level===2?progress.kit:0);rides.reset();audio.start();audio.sound('start');late=failed=advance=false;lap=0;
+ contest.reset(level===2?(daily?7:progress.kit):0);rides.reset();audio.start();audio.sound('start');late=failed=advance=false;lap=0;
  clearInput();$('modal').hidden=$('home').hidden=true;$('play').hidden=false;
  $('cue').hidden=$('tip').hidden=$('bubble').hidden=true;
  $('runnerName').textContent=profile.name;
  for(const runner of runners)runner.root.visible=runner.contact.visible=false;
  hero=runners[profile.girl?1:0];
+ const pick=skins[read(skinKey,0)]??skins[0];
+ hero.outfit(stars()>=pick[1]&&pick[2]?pick.slice(2):null);
+ trail=[];nextSample=0;clipDue=null;
+ ghostData=level===5||daily?null:read('semester-rush.ghost.1.'+level,null);
+ for(const g of ghosts)if(g)g.root.visible=false;
+ ghost=null;
+ if(ghostData?.length){
+   const i=profile.girl?1:0;
+   if(!ghosts[i]){
+     const g=ghosts[i]=student(i);scene.add(g.root);g.edge.visible=false;
+     g.mesh.material=new T.MeshBasicMaterial({color:0x58e8ff,transparent:true,opacity:.34,depthWrite:false});
+   }
+   ghost=ghosts[i];
+ }
  others=runners.slice(2);
  for(const [i,r] of others.entries()){
    r.x=r.lane=[-1.84,1.77,-3.22,3.19][i];
@@ -425,7 +474,7 @@ function chatter(){
  if(state!=='running'||guard?.active||guard?.chase){$('bubble').hidden=true;return}
  if(spoken<speech.length&&elapsed>=speech[spoken][0]){
    const [,id,phrase]=speech[spoken++];
-   who=others[id];dialogUntil=elapsed+2.28;
+   who=others[id];dialogUntil=elapsed+2.28;clipDue=clipIds[spoken-1];
    if(who.root.visible&&abs(who.travel-travel)<11)audio.sound('panic',who.x/4);
    const chars=Array.from(profile.name);
    $('bubble').textContent=phrase(chars.length>18?chars.slice(0,17).join('')+'…':profile.name);
@@ -435,19 +484,25 @@ function chatter(){
  if(el.hidden)return;
  bubblePos.copy(who.root.position);bubblePos.y+=2.4;bubblePos.project(camera);
  if(abs(bubblePos.x)>1.1||bubblePos.z>1||!who.root.visible){el.hidden=true;return}
+ if(clipDue){audio.say(clipDue);clipDue=null}
  const pad=el.offsetWidth/2+10;
  el.style.left=clamp((bubblePos.x*.5+.5)*innerWidth,pad,innerWidth-pad)+'px';
  el.style.top=max(min(innerHeight*(.5-.5*bubblePos.y),innerHeight*.34),el.offsetHeight+$('items').getBoundingClientRect().bottom+12)+'px';
 }
 function end(){
- state='outro';phase=0;clearInput();
+ state='outro';phase=0;clearInput();audio.hush();
+ if(ghost)ghost.root.visible=false;
  liftCount=rides.count;
  rides.reset();
  rank=1+others.filter(o=>o.finished>0&&o.finished<=elapsed).length;
  lost=late||failed;
  const stats=contest.stats;
  marks=[elapsed<=route.par,stats.items===3,level===2?!guard.caught:stats.hits===0];
- if(level===5)progress.endless=max(progress.endless,Math.floor(lap*distance+travel));
+ if(level!==5&&!daily&&!lost&&(!savedBest||elapsed<savedBest))write('semester-rush.ghost.1.'+level,trail);
+ if(daily){
+   const d=read(dailyKey,{});
+   if(!lost&&d.date!==day())write(dailyKey,{date:day(),streak:d.date===day(1)?d.streak+1:1});
+ }else if(level===5)progress.endless=max(progress.endless,Math.floor(lap*distance+travel));
  else if(!lost){
    progress.scores[level]=max(progress.scores[level]||0,marks.filter(Boolean).length);
    if(!savedBest||elapsed<savedBest)progress.bests[level]=elapsed;
@@ -466,13 +521,17 @@ function end(){
 function results(){
  state='result';audio.stop();
  $('play').hidden=true;
+ const got=level===5||lost?0:marks.filter(Boolean).length;
+ shareText=[profile.name+' · Semester Rush',(daily?'Daily Exam '+day()+' · ':'')+maps[level].name,
+   level===5?Math.floor(lap*distance+travel)+' m':elapsed.toFixed(2)+'s'+(lost?' (failed)':''),
+   '★'.repeat(got)+'☆'.repeat(3-got),'Best combo ×'+contest.stats.longest,location.origin+location.pathname].join('\n');
  if(level===5){
    $('yourTime').textContent=Math.floor(lap*distance+travel)+' m';$('best').textContent='Best '+progress.endless+' m';
    $('summary').textContent='×'+contest.stats.longest+' best combo';
    modal('result','Three strikes!',profile.name+', you outran the syllabus.','Run again','Main menu');return;
  }
  const {items,hits,longest}=contest.stats;
- const text=profile.name+(late?', that was the 9 AM bell! Sprint to save time.':failed?', the guard caught you! Throw a paper or blend in next time.':level===4?', you made it to seat 42. Now, which subject is this?':level===2?(guard.caught?', you escaped the guard. Try sneaking through next time!':', you slipped past security!'):', you finished '+['first','second','third','fourth','fifth'][rank-1]+'. '+maps[choice].name+' is open!');
+ const text=profile.name+(late?', that was the 9 AM bell! Sprint to save time.':failed?', the guard caught you! Throw a paper or blend in next time.':level===4?', you made it to seat 42. Now, which subject is this?':level===2?(guard.caught?', you escaped the guard. Try sneaking through next time!':', you slipped past security!'):', you finished '+['first','second','third','fourth','fifth'][rank-1]+'. '+(daily?'Daily done!':maps[choice].name+' is open!'));
  $('rating').replaceChildren();
  [route.par+'s par','Exam kit',level===2?'Stealth':'No hits'].forEach((label,i)=>{
    const cell=document.createElement('span');cell.textContent=(marks[i]&&!lost?'★ ':'☆ ')+label;
@@ -525,7 +584,7 @@ function simulate(dt){
    fast=damp(fast,rides.active?clamp((rides.power-6)/6):sprint?1:0,5,dt);
    const stunned=stats.stun>.19;
    const securityPace=guard?.step(dt,x,travel,sprint,stats,others);
-   const desired=securityPace??(rides.active?rides.power:(6.1+fast*4.4+(stats.boost>.01?.85:0)+min(6,lap*1.15)));
+   const desired=securityPace??(rides.active?rides.power:(6.1+fast*4.4+(stats.rush>0?2.4:0)+(stats.boost>.01?.85:0)+min(6,lap*1.15)));
    pace=damp(pace,desired*(stunned?.32:1),stunned?18:rides.active?6:9,dt);
    if(guard?.hidden)pace=0;
    travel+=dt*pace;
@@ -586,7 +645,7 @@ function simulate(dt){
  const baseY=floorAt(travel);
  const exam=level===4&&!lost?finish:0;
  camera.position.set(camX+bend(camD)+sin(angle)*radius+.14*jolt,camY+baseY+exam*.6,-camD+exam*.65);
- camera.fov=(mobile?59:50)+6*fast-5*intro-3*slide+2*rides.cam;camera.updateProjectionMatrix();
+ camera.fov=(mobile?59:50)+6*fast-5*intro-3*slide+2*rides.cam+(stats.rush>0?7:0);camera.updateProjectionMatrix();
  frameResult(finish);
  const aimY=1.16+.47*height+.59*ride-.34*slide-.09*finish+.1*intro;
  const aimD=travel-leadIn+(1-intro-finish)*1.38;
@@ -596,6 +655,18 @@ function simulate(dt){
  if(state==='outro'){
    for(const r of others){
      if(r.travel>travel-.84||r.travel<travel-18)r.root.visible=r.contact.visible=false;
+   }
+ }
+ if(state==='running'&&level!==5){
+   if(elapsed>=nextSample){nextSample+=.15;trail.push([travel,x,height,slide].map(v=>+v.toFixed(2)))}
+   if(ghost){
+     const k=elapsed/.15,i=Math.floor(k),a=ghostData[i],b=ghostData[i+1];
+     ghost.root.visible=!!b&&Math.abs(a[0]-travel)<18;
+     if(b){
+       const [d,u,y,s]=a.map((v,j)=>lerp(v,b[j],k-i));
+       ghost.root.position.set(u+bend(d),y+floorAt(d),-d);ghost.root.rotation.y=-bearing(d);
+       ghost.pose(beat,1,0,y>.05?1:0,s,0,0,0,0,0,0);
+     }
    }
  }
  hud(intro,finish);chatter();
@@ -618,6 +689,7 @@ function loop(now){
      slow=samples=0;
    }
  }
+ if(contest.stats.hitstop>0){contest.stats.hitstop-=real;return}
  const sloMo=contest.stats.slow>0;
  contest.stats.slow=max(0,contest.stats.slow-real);
  simulate(min(real,.1)*(sloMo?.56:1));

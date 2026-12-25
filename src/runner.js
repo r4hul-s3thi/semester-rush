@@ -310,5 +310,13 @@ export function student(index){
    head.rotation.x+=.29*value;
    for(const {thigh,shin} of legs){thigh.rotation.x+=.38*value;shin.rotation.x-=.73*value}
  }
- return {root,pose,sit,flag,sneak,edge,mesh};
+ const tint=g.attributes.color,base=tint.array.slice(),from=[shirt,pack].map(c=>new T.Color(c));
+ function outfit(to){
+   tint.array.set(base);
+   if(to)for(let i=0;i<tint.count;i++)from.forEach((c,k)=>{
+     if(Math.abs(base[i*3]-c.r)+Math.abs(base[i*3+1]-c.g)+Math.abs(base[i*3+2]-c.b)<.002){const n=new T.Color(to[k]);tint.setXYZ(i,n.r,n.g,n.b)}
+   });
+   tint.needsUpdate=true;
+ }
+ return {root,pose,sit,flag,sneak,edge,mesh,outfit};
 }

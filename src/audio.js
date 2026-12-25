@@ -61,12 +61,22 @@ function start(){
    next=ctx.currentTime+.05;step=0;lastFoot=0;chirp=1;breath=2;
  }catch{playing=false}
 }
+let clip,clipId=0;const clips=new Map();
+function hush(){clipId++;try{clip?.stop()}catch{}clip=null}
+async function say(id){
+ hush();const n=clipId;if(!playing||!levels.effects)return;
+ if(!clips.has(id))clips.set(id,fetch('./assets/voices/'+id+'.mp3').then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&ctx.decodeAudioData(b)).catch(()=>null));
+ const buffer=await clips.get(id);
+ if(!buffer||n!==clipId||!playing||ctx.state!=='running')return;
+ clip=ctx.createBufferSource();clip.buffer=buffer;clip.connect(fx);clip.start();
+}
+function chime(n){const f=pitch(76+Math.min(n,12));voice(f,f,.25,.14,'sine');voice(f*1.5,f*1.5,.3,.07,'sine',.06)}
 function stop(){
- playing=false;if(!ctx)return;
+ hush();playing=false;if(!ctx)return;
  bus.gain.setTargetAtTime(0,ctx.currentTime,.013);
  wind.gain.setTargetAtTime(0,ctx.currentTime,.02);engine.gain.setTargetAtTime(0,ctx.currentTime,.02);
 }
-function pause(){if(ctx)ctx.suspend().catch(()=>{})}
+function pause(){hush();if(ctx)ctx.suspend().catch(()=>{})}
 function resume(){if(ctx)ctx.resume().catch(()=>{})}
 function sound(kind,pan=0){
  if(!playing)return;
@@ -185,4 +195,4 @@ function set(k,v){
  levels[k]=clamp(Number(v),0,100);level();
  try{localStorage.setItem(key,JSON.stringify(levels))}catch{}
 }
-export const audio={start,stop,pause,resume,sound,tick,levels,set};
+export const audio={start,stop,pause,resume,sound,tick,levels,set,say,hush,chime};
