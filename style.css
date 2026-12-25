@@ -324,3 +324,47 @@ body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
 @media(orientation:landscape) and (max-height:540px){#stars{top:4px;font-size:11px;padding:.15em .6em}}
 @media(orientation:landscape) and (max-height:540px){#wardrobe{grid-template-columns:1fr 1fr;margin:.6em 0 1em}}
 .utilities #skins{width:auto;padding-inline:.6em}
+
+/* v6: Speedometer, Chai Rush glow, Sora-style pause overlay, custom swatches, final-stretch tension */
+#speedo{position:absolute;left:var(--l);bottom:max(4.4vh,env(safe-area-inset-bottom));display:flex;align-items:baseline;gap:.38em;padding:.18em .65em .22em;background:#101a33d9;border:.18em solid #fffb;border-radius:.6em;box-shadow:0 .22em 0 #09112480;transform:skewX(-7deg);white-space:nowrap}
+#speedo b{font:clamp(22px,4.6vh,46px) Anton;line-height:1;color:white;letter-spacing:.02em;-webkit-text-stroke:.06em var(--ink);paint-order:stroke fill}
+#speedo small{font:clamp(11px,1.7vh,17px) Condensed;color:var(--sun);text-transform:uppercase;letter-spacing:.08em}
+#challengeTag{position:absolute;left:50%;top:calc(var(--t) + 9.2em);translate:-50%;padding:.28em .85em;background:linear-gradient(#ffe65b,#ffb516);color:var(--ink);border:.16em solid var(--ink);border-radius:.5em;box-shadow:0 .18em 0 var(--ink);font:1.65em Condensed;text-transform:uppercase;letter-spacing:.06em;transform:skew(-6deg);white-space:nowrap}
+#play.rush:after{box-shadow:inset 0 0 18vmin #ffcc24d0}
+#play.final:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 16vmin #ff8c20b8;animation:bellPulse .75s ease-in-out infinite alternate}
+@keyframes bellPulse{from{opacity:.38}to{opacity:.92}}
+@media(prefers-reduced-motion:reduce){#play.final:after{animation:none;opacity:.65}}
+
+/* Translucent Sora-style pause overlay */
+#modal.paused{background:linear-gradient(180deg,#09142c55,#09142c8f);backdrop-filter:blur(2px)}
+#modal.paused .sheet{background:transparent;border:none;box-shadow:none;color:white;width:min(90vw,54em);padding:2em 1.5em}
+#modal.paused #kicker{color:var(--sun);text-shadow:0 2px 6px #09142c}
+#modal.paused #headline{font-size:clamp(42px,10vmin,94px);color:white;-webkit-text-stroke:.06em var(--ink);paint-order:stroke fill;text-shadow:0 .08em 0 var(--ink);transform:rotate(-2deg)}
+#modal.paused #detail{color:#eef5ff;text-shadow:0 2px 6px #09142ccc}
+#modal.paused #mix{background:#101a33d9;border:2px solid #fff7;border-radius:12px;padding:1em 1.3em;margin:1em auto 1.4em;max-width:34em}
+#modal.paused #mix label{color:white}
+#modal.paused #primary{max-width:22em;margin:0 auto;display:block}
+#modal.paused #secondary,#modal.paused #replay{color:white;background:#101a33e0;border:2px solid #fff9;border-radius:10px;padding:.55em 1.2em;text-decoration:none;font:1.85em Condensed;margin:1em .45em 0;box-shadow:0 3px 0 #09142c99;transform:skewX(-5deg)}
+#modal.paused #keys{display:flex;flex-wrap:wrap;justify-content:center;gap:.6em 1.1em;margin:1.2em auto .4em;background:#101a33d4;border:1.5px solid #fff5;border-radius:999px;padding:.45em 1.1em;width:fit-content;max-width:95%}
+#modal.paused #keys div{gap:.38em;color:#e6f0ff;font-size:.82em}
+#modal.paused #keys kbd{background:white;color:var(--ink);min-width:0;padding:.15em .45em}
+#modal.paused #close{display:none}
+
+/* Wardrobe color swatches */
+.swatchGroup{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:.45em .2em;border-top:2px solid #101a3322;margin-top:.35em}
+.swatchGroup span{font:max(12px,1.5em) Condensed;text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:28px;height:28px;padding:0;border-radius:50%;border:2.5px solid var(--ink);box-shadow:0 2px 0 var(--ink);cursor:pointer}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--sun),0 2px 0 var(--ink);transform:scale(1.12)}
+#wardrobe .surprise{background:linear-gradient(#ffe951,#ffbb08);color:var(--ink);margin-top:4px}
+
+@media(orientation:portrait){
+ #speedo{bottom:max(2.6vh,env(safe-area-inset-bottom));padding:.14em .5em}
+ #speedo b{font-size:min(9vw,34px)}
+ #challengeTag{top:calc(var(--t) + 14em);font-size:1.5em}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #speedo{bottom:8px}
+ #speedo b{font-size:24px}
+ #challengeTag{top:calc(var(--t) + 6.3em);font-size:1.5em}
+}

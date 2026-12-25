@@ -161,9 +161,9 @@ function song(tempo){
    step++;next+=30/tempo;
  }
 }
-function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle,chase){
+function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle,chase,finalStretch=false){
  if(!ctx||!playing||ctx.state!=='running')return;
- song(scores[mapIndex][3]+Math.min(32,elapsed*.107)+pace*.58+(chase?36:0));
+ song(scores[mapIndex][3]+Math.min(32,elapsed*.107)+pace*.58+(chase?36:0)+(finalStretch?18:0));
  wind.gain.setTargetAtTime(.031+.008*pace,ctx.currentTime,.11);
  const bike=vehicle==='bike',car=vehicle==='car';
  const rpm=bike?84+pace*6.25:car?47+pace*3.83:75+nearCar*46;
@@ -177,6 +177,11 @@ function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle,chase){
    if(mapIndex===4||mapIndex===0)voice(223,101,.089,.074,'triangle',.072);
  }
  lastFoot=foot;
+ if(finalStretch&&Math.floor(t*2)!==lastClockBeat){
+   lastClockBeat=Math.floor(t*2);
+   const hi=lastClockBeat%2===0;
+   voice(hi?1180:880,hi?980:720,.045,.075,'square',0,fx,.002);
+ }
  if(t>breath&&!vehicle){
    breath=t+1.97-pace*.091;
    voice(1341,643,.46,.017+.005*pace,'noise',0,fx,.103);
@@ -190,6 +195,7 @@ function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle,chase){
    else for(let i=0;i<3;i++)voice(2180+180*i,3080,.133,.024,'sine',i*.143,fx,.035,-.61);
  }
 }
+let lastClockBeat=-1;
 const sinus=Math.sin;
 function set(k,v){
  levels[k]=clamp(Number(v),0,100);level();

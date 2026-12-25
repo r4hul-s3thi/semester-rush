@@ -128,20 +128,31 @@ export function decorate(scene){
  }
 }
 // A mirrored camera renders the scene into a smaller texture. Road fragments
-// sample it with a ripple offset. No environment download or video is needed.
+// sample it with a ripple offset, then add a thin longitudinal sheen so the
+// street lights and sky colours slide across the asphalt.
+// Market Mayhem (level 1) is the rainy, puddled version; Endless (level 5)
+// gets a dry, moonlit clear-coat over the same reflective ribbon.
 export function weather(scene,renderer){
- if(level!==1)return {draw(){},dispose(){}};
+ if(level!==1&&level!==5)return {draw(){},dispose(){}};
+ const rainy=level===1,night=!rainy;
  const road=scene.getObjectByName('asphalt'),mirror=new T.PerspectiveCamera();
  const rt=new T.WebGLRenderTarget(384,256),flip=new T.Matrix4().makeScale(1,-1,1);
- const clock={value:0},size={value:new T.Vector2(1,1)},reflection={value:rt.texture};
+ const clock={value:0},size={value:new T.Vector2(1,1)},reflection={value:rt.texture},afterDark={value:night?1:0};
  road.material.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{wet:reflection,viewport:size,rainTime:clock});
-   s.fragmentShader='uniform sampler2D wet; uniform vec2 viewport; uniform float rainTime;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   Object.assign(s.uniforms,{wet:reflection,viewport:size,rainTime:clock,afterDark});
+   s.fragmentShader='uniform sampler2D wet; uniform vec2 viewport; uniform float rainTime; uniform float afterDark;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
      vec2 uv=gl_FragCoord.xy/viewport;
      vec2 p=vMapUv;
-     float wave=sin(596.*p.y+sin(45.*p.x)+rainTime*3.);
-     vec3 reflected=texture2D(wet,vec2(uv.x,1.-uv.y+wave*.006)).rgb;
-     outgoingLight=mix(outgoingLight,reflected,.29+.088*sin(31.*p.y+8.*p.x));
+     float wave=sin(596.*p.y+sin(45.*p.x)+rainTime*mix(3.,1.25,afterDark));
+     vec3 reflected=texture2D(wet,vec2(uv.x,1.-uv.y+wave*mix(.006,.0042,afterDark))).rgb;
+     // Long, soft highlight ribbons that follow the direction of travel.
+     float lane=sin(p.x*33.+sin(p.y*9.+rainTime*.55)*.9);
+     float streak=pow(max(0.,lane*.5+.5),16.);
+     float shimmer=.55+.45*sin(p.y*91.+rainTime*mix(4.2,1.6,afterDark)+p.x*21.);
+     float glint=streak*shimmer;
+     float base=mix(.272,.205,afterDark);
+     outgoingLight=mix(outgoingLight,reflected,base+.074*sin(31.*p.y+8.*p.x)+.042*glint);
+     outgoingLight+=mix(vec3(.82,.93,1.),vec3(.36,.76,1.),afterDark)*glint*mix(.07,.085,afterDark);
      #include <opaque_fragment>`);
  };
  const geo=new T.BufferGeometry(),arr=new Float32Array(900*6);
@@ -151,18 +162,20 @@ export function weather(scene,renderer){
  }
  geo.setAttribute('position',new T.BufferAttribute(arr,3));
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc4f4ff,transparent:true,opacity:.56,depthWrite:false}));
- scene.add(rain);let count=0;
+ if(rainy)scene.add(rain);
+ let count=0;
  function draw(camera,t,q,force=false){
    clock.value=t;renderer.getDrawingBufferSize(size.value);
-   rain.position.set(camera.position.x,2-(t*12)%5,camera.position.z);
+   if(rainy)rain.position.set(camera.position.x,2-(t*12)%5,camera.position.z);
    if(!force&&count++%(q===2?2:3))return;
    rt.setSize(Math.max(128,Math.floor(size.value.x*.39)),Math.max(128,Math.floor(size.value.y*.39)));
    mirror.matrixAutoUpdate=false;
    mirror.matrix.copy(flip).multiply(camera.matrixWorld).multiply(flip);
    mirror.matrixWorldNeedsUpdate=true;mirror.projectionMatrix.copy(camera.projectionMatrix);
    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-   road.visible=rain.visible=false;renderer.setRenderTarget(rt);
-   renderer.render(scene,mirror);renderer.setRenderTarget(null);road.visible=rain.visible=true;
+   road.visible=false;if(rainy)rain.visible=false;
+   renderer.setRenderTarget(rt);renderer.render(scene,mirror);renderer.setRenderTarget(null);
+   road.visible=true;if(rainy)rain.visible=true;
  }
- return {draw,dispose(){rt.dispose();scene.remove(rain);geo.dispose();rain.material.dispose()}};
+ return {draw,dispose(){rt.dispose();if(rainy)scene.remove(rain);geo.dispose();rain.material.dispose()}};
 }

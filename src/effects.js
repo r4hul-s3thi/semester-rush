@@ -1,17 +1,20 @@
 import * as T from '../vendor/three.module.min.js';
-import {bend} from './course.js';
+import {bend,stageMoods} from './course.js';
 import {floorAt,level} from './routes.js';
 const {sin,cos,PI}=Math;
 export function atmosphere(scene,renderer){
  const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:true,samples:4});
- const u={frame:{value:target.texture},speed:{value:0},time:{value:0},sun:{value:0},hit:{value:0},rush:{value:0},ratio:{value:1}};
+ const u={frame:{value:target.texture},speed:{value:0},time:{value:0},sun:{value:0},hit:{value:0},rush:{value:0},ratio:{value:1},
+  gradeTint:{value:new T.Vector3(1,1,1)},dustTint:{value:new T.Vector3(1,.738,.31)},bloomBoost:{value:1}};
  const fx=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 vUv;
  void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  uniform sampler2D frame;
  uniform float speed,time,sun,hit,rush,ratio;
+ uniform vec3 gradeTint,dustTint;
+ uniform float bloomBoost;
  varying vec2 vUv;
  void main(){
   vec2 st=vUv, v=st-vec2(.5,.52);
@@ -26,14 +29,15 @@ export function atmosphere(scene,renderer){
    bloom+=max(vec3(0.),nearby-.67);
    c+=texture2D(frame,st-blur*float(i+1)/6.).rgb;
   }
-  c=c/7.+bloom*.081;
+  c=c/7.+bloom*.081*bloomBoost;
   float angle=atan(1.24-st.y,(.803-st.x)*ratio);
   float ray=sin(angle*39.+time*.23)+.54*sin(angle*77.-time*.17)+.36*cos(angle*26.);
   float glow=exp(-3.7*length(vec2((st.x-.823)*ratio,1.056-st.y)));
   float dust=sun*(pow(max(0.,.35+ray*.33),3.)*.108*smoothstep(.28,1.,st.y)+.47*glow);
-  c+=vec3(1.,.738,.31)*dust;
+  c+=dustTint*dust;
   c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.107);
   c*=vec3(1.047,1.017,.986);
+  c*=gradeTint;
   c+=vec3(.001,.002,.008)*(1.-c);
   c*=1.-.28*r*r;
   c+=smoothstep(.3,.72,r)*(hit*vec3(.7,.055,.01)+rush*vec3(.01,.18,.25));
@@ -56,6 +60,8 @@ export function atmosphere(scene,renderer){
    if(!q){renderer.render(scene,camera);return}
    u.time.value=t;u.speed.value=speed;u.hit.value=impact;u.rush.value=near;
    u.sun.value=[.55,.03,.96,.84,.24,.73][level]+.1*sin(t*1.6)+.07*cos(t*2);
+   const mood=stageMoods[level]||stageMoods[0];
+   u.gradeTint.value.fromArray(mood.grade);u.dustTint.value.fromArray(mood.dust);u.bloomBoost.value=mood.bloom;
    renderer.setRenderTarget(target);renderer.render(scene,camera);
    renderer.setRenderTarget(null);renderer.render(post,ortho);
  }

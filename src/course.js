@@ -2,6 +2,47 @@ import * as T from '../vendor/three.module.min.js';
 const {PI,sin,cos}=Math;
 import {level,distance,route,urban} from './routes.js';
 export {distance};
+// v6: every stage is graded like its own time of day. The sky texture is
+// repainted once per mood, fog and lights follow it, and the post pass in
+// effects.js reads grade/dust/bloom from the same table.
+export const stageMoods=[
+ {id:'golden-morning',label:'Golden Morning',
+  fog:0xffdfae,fogDensity:.0118,
+  hemi:[0xffe7b8,0xc0928a,1.82],
+  sun:{color:0xffcf88,intensity:2.6,pos:[26,18,-8]},
+  rim:{color:0xffb36b,intensity:.5,pos:[-18,12,14]},
+  road:0xfff0d4,grade:[1.07,1.005,.915],dust:[1,.76,.4],bloom:1.06},
+ {id:'moody-monsoon',label:'Reflective Moody Monsoon',
+  fog:0x7894ad,fogDensity:.0205,
+  hemi:[0xb2d0ee,0x456478,1.42],
+  sun:{color:0xb8d4f2,intensity:1.45,pos:[-16,28,-16]},
+  rim:{color:0x7f92dc,intensity:.4,pos:[18,11,12]},
+  road:0x708ca6,foliage:0xb3c8da,grade:[.82,.925,1.045],dust:[.56,.79,1],bloom:1.16},
+ {id:'deep-sunset',label:'Deep Sunset',
+  fog:0xf2937d,fogDensity:.0158,
+  hemi:[0xffb27e,0x5b3e7a,1.5],
+  sun:{color:0xff8052,intensity:2.55,pos:[-24,15,-10]},
+  rim:{color:0xff528c,intensity:.6,pos:[18,11,12]},
+  road:0xffcdb8,grade:[1.095,.83,.87],dust:[1,.45,.24],bloom:1.22},
+ {id:'festival-twilight',label:'Vibrant Festival Twilight',
+  fog:0xa384dd,fogDensity:.0142,
+  hemi:[0xffa9dc,0x5059c2,1.58],
+  sun:{color:0xffa077,intensity:2.05,pos:[22,16,-10]},
+  rim:{color:0x5ddcff,intensity:.6,pos:[-18,12,10]},
+  road:0xd9ccff,grade:[.985,.835,1.12],dust:[1,.58,.87],bloom:1.28},
+ {id:'exam-daylight',label:'Bright Exam Hall Finale',
+  fog:0xf1efde,fogDensity:.0072,
+  hemi:[0xffffff,0xd3e5ff,2.08],
+  sun:{color:0xfff8e4,intensity:2.9,pos:[18,30,-8]},
+  rim:{color:0xdcefff,intensity:.45,pos:[-16,12,12]},
+  road:0xffffff,grade:[1.075,1.06,1.015],dust:[.86,.95,1],bloom:1.1},
+ {id:'aurora-night',label:'Starry Aurora Night',
+  fog:0x131b46,fogDensity:.0165,
+  hemi:[0x8298ff,0x1d1748,.86],
+  sun:{color:0x9fd4ff,intensity:1.02,pos:[-18,24,-10]},
+  rim:{color:0xb665ff,intensity:.42,pos:[20,12,8]},
+  road:0x5c73b4,foliage:0x5878b8,grade:[.68,.77,1.01],dust:[.5,.88,1],bloom:1.55}
+];
 // All distances are measured along the street in metres. Keep the long sightlines
 // at either end straight, and ease the avenue around the old market.
 export function bend(m){
@@ -19,17 +60,154 @@ export function paint(w,h,draw){
  const t=new T.CanvasTexture(canvas); t.colorSpace=T.SRGBColorSpace;
  return t;
 }
+// Repaint the shared cumulus illustration into a stage-specific sky. Each
+// mood is cached, so revisiting a stage costs nothing.
+const moodSkies=new Map();
+function moodSky(sky,m){
+ if(moodSkies.has(m.id))return moodSkies.get(m.id);
+ const img=sky.image,w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d');
+ const wash=(stops,alpha=1)=>{
+   g.save();g.globalCompositeOperation='source-over';g.globalAlpha=alpha;
+   const gr=g.createLinearGradient(0,0,0,h);
+   for(const [at,col] of stops)gr.addColorStop(at,col);
+   g.fillStyle=gr;g.fillRect(0,0,w,h);g.restore();
+ };
+ const halo=(x,y,r,stops)=>{
+   g.save();g.globalCompositeOperation='screen';
+   const gr=g.createRadialGradient(x,y,0,x,y,r);
+   for(const [at,col] of stops)gr.addColorStop(at,col);
+   g.fillStyle=gr;g.fillRect(0,0,w,h);g.restore();
+ };
+ const clampColor=x=>x<0?0:x>255?255:x;
+ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+ // Pick a colour from an ordered [[position,[r,g,b]],…] ramp.
+ const ramp=(stops,t)=>{
+   t=Math.max(0,Math.min(1,t));
+   for(let i=1;i<stops.length;i++)if(t<=stops[i][0]){
+     const a=stops[i-1],b=stops[i],k=(t-a[0])/(b[0]-a[0]);
+     return [a[1][0]+(b[1][0]-a[1][0])*k,a[1][1]+(b[1][1]-a[1][1])*k,a[1][2]+(b[1][2]-a[1][2])*k];
+   }
+   return stops[stops.length-1][1];
+ };
+ g.drawImage(img,0,0,w,h);
+ const paint=(skyRamp,cloudRamp,detail,blend=false)=>{
+   const frame=g.getImageData(0,0,w,h),d=frame.data;
+   for(let y=0;y<h;y++){
+     const v=y/(h-1),sky=ramp(skyRamp,v),cloud=ramp(cloudRamp,v);
+     for(let x=0;x<w;x++){
+       const i=(y*w+x)*4,r=d[i],gg=d[i+1],b=d[i+2];
+       const L=(.2126*r+.7152*gg+.0722*b)/255,t=smooth(40,176,r),k=detail[0]+detail[1]*L;
+       d[i]=clampColor((sky[0]+(cloud[0]-sky[0])*t)*k);
+       d[i+1]=clampColor((sky[1]+(cloud[1]-sky[1])*t)*k);
+       d[i+2]=clampColor((sky[2]+(cloud[2]-sky[2])*t)*k);
+     }
+   }
+   g.putImageData(frame,0,0);
+ };
+ if(m.id==='golden-morning'){
+   // Honey-coloured sunrise clouds with a warm cream horizon.
+   paint([[0,[255,164,78]],[.32,[255,192,102]],[.62,[255,214,134]],[.84,[255,232,172]],[1,[255,244,204]]],
+     [[0,[255,224,168]],[.35,[255,234,186]],[.7,[255,243,206]],[1,[255,250,228]]],[.8,.2]);
+   halo(w*.82,h*.06,h*.94,[[0,'rgba(255,244,196,.8)'],[.22,'rgba(255,208,118,.46)'],[.55,'rgba(255,170,88,.15)'],[1,'rgba(255,170,88,0)']]);
+   halo(w*.12,h*.3,h*.6,[[0,'rgba(255,150,110,.22)'],[.55,'rgba(255,170,120,.07)'],[1,'rgba(255,170,120,0)']]);
+ }else if(m.id==='moody-monsoon'){
+   // Overcast slate-blue: desaturate the daylight painting toward luminance,
+   // keep its cloud shapes, then cool it down.
+   const frame=g.getImageData(0,0,w,h),d=frame.data;
+   for(let i=0;i<d.length;i+=4){
+     const r=d[i],gg=d[i+1],b=d[i+2],L=.2126*r+.7152*gg+.0722*b;
+     d[i]=clampColor((r*.24+L*.76)*.72+4);
+     d[i+1]=clampColor((gg*.24+L*.76)*.8+6);
+     d[i+2]=clampColor((b*.24+L*.76)*.9+9);
+   }
+   g.putImageData(frame,0,0);
+   wash([[0,'rgba(30,44,105,.2)'],[.5,'rgba(62,92,140,.08)'],[1,'rgba(196,218,235,.16)']]);
+   halo(w*.25,h*.2,h*.8,[[0,'rgba(204,228,250,.36)'],[.42,'rgba(150,190,225,.14)'],[1,'rgba(150,190,225,0)']]);
+   halo(w*.5,h*.95,h*.75,[[0,'rgba(190,214,232,.24)'],[.55,'rgba(130,160,200,.08)'],[1,'rgba(130,160,200,0)']]);
+ }else if(m.id==='deep-sunset'){
+   // Indigo zenith falling through magenta and coral into molten gold.
+   paint([[0,[34,20,90]],[.24,[90,34,134]],[.45,[184,54,126]],[.63,[242,92,100]],[.8,[255,140,82]],[1,[255,202,124]]],
+     [[0,[164,114,214]],[.22,[232,132,198]],[.45,[255,148,154]],[.65,[255,176,124]],[.82,[255,212,150]],[1,[255,240,192]]],[.72,.32]);
+   wash([[0,'rgba(34,16,92,.26)'],[.38,'rgba(150,44,130,.06)'],[.7,'rgba(255,110,80,.04)'],[1,'rgba(255,190,112,.14)']]);
+   halo(w*.5,h*.9,h*.72,[[0,'rgba(255,234,164,.84)'],[.2,'rgba(255,166,92,.56)'],[.52,'rgba(255,96,86,.22)'],[1,'rgba(255,80,90,0)']]);
+   halo(w*.08,h*.18,h*.62,[[0,'rgba(255,110,160,.24)'],[.5,'rgba(190,70,180,.08)'],[1,'rgba(120,50,180,0)']]);
+ }else if(m.id==='festival-twilight'){
+   // Electric violet and rose clouds with a cyan festival-light edge.
+   paint([[0,[30,20,110]],[.22,[72,34,160]],[.44,[142,50,194]],[.62,[224,70,172]],[.8,[255,116,144]],[1,[255,176,126]]],
+     [[0,[150,154,255]],[.25,[198,152,255]],[.46,[255,142,232]],[.64,[255,160,196]],[.82,[255,200,172]],[1,[255,230,180]]],[.78,.26]);
+   wash([[0,'rgba(36,20,130,.24)'],[.48,'rgba(120,48,190,.07)'],[.78,'rgba(255,120,172,.08)'],[1,'rgba(255,176,124,.16)']]);
+   halo(w*.76,h*.88,h*.74,[[0,'rgba(255,192,128,.84)'],[.25,'rgba(255,126,158,.48)'],[.58,'rgba(196,88,236,.18)'],[1,'rgba(140,90,240,0)']]);
+   halo(w*.08,h*.16,h*.66,[[0,'rgba(62,230,255,.36)'],[.45,'rgba(60,180,255,.11)'],[1,'rgba(60,120,255,0)']]);
+   halo(w*.48,h*.03,h*.48,[[0,'rgba(128,92,255,.34)'],[1,'rgba(100,60,220,0)']]);
+ }else if(m.id==='exam-daylight'){
+   // High-key, airy daylight: lift and gently cool the highlights.
+   const frame=g.getImageData(0,0,w,h),d=frame.data;
+   for(let i=0;i<d.length;i+=4){
+     const r=d[i],gg=d[i+1],b=d[i+2],L=.2126*r+.7152*gg+.0722*b;
+     d[i]=clampColor((r*.9+L*.1)*1.05+9);
+     d[i+1]=clampColor((gg*.9+L*.1)*1.04+9);
+     d[i+2]=clampColor((b*.9+L*.1)*1.02+7);
+   }
+   g.putImageData(frame,0,0);
+   wash([[0,'rgba(196,232,255,.24)'],[.55,'rgba(228,244,255,.16)'],[1,'rgba(255,252,232,.4)']]);
+   halo(w*.7,h*.08,h*.9,[[0,'rgba(255,255,244,.72)'],[.35,'rgba(220,240,255,.24)'],[1,'rgba(220,240,255,0)']]);
+ }else{
+   // Night: the daylight cumulus becomes moonlit indigo cloud, then stars
+   // and soft aurora curtains are layered over it.
+   paint([[0,[4,8,32]],[.28,[8,15,52]],[.52,[15,27,76]],[.72,[29,41,100]],[.88,[56,50,116]],[1,[88,66,128]]],
+     [[0,[24,38,88]],[.3,[32,48,108]],[.55,[52,64,130]],[.78,[88,84,152]],[1,[146,114,160]]],[.62,.38]);
+   halo(w*.5,h*.86,h*.72,[[0,'rgba(255,124,178,.24)'],[.46,'rgba(116,90,224,.12)'],[1,'rgba(60,60,180,0)']]);
+   const ribbons=[
+     {y:.19,amp:.052,f:1.05,p:.5,w:.15,cs:['rgba(70,255,210,0)','rgba(76,255,190,.62)','rgba(84,148,255,.34)']},
+     {y:.285,amp:.042,f:1.35,p:2.15,w:.105,cs:['rgba(130,110,255,0)','rgba(98,235,220,.46)','rgba(196,104,255,.3)']},
+     {y:.115,amp:.036,f:.82,p:4.1,w:.09,cs:['rgba(160,96,255,0)','rgba(190,104,255,.44)','rgba(255,118,206,.22)']}
+   ];
+   for(const r of ribbons){
+     g.save();g.globalCompositeOperation='screen';g.filter='blur(16px)';g.lineCap='round';g.lineJoin='round';
+     const cy=h*r.y,grad=g.createLinearGradient(0,cy-h*.125,0,cy+h*.13);
+     grad.addColorStop(0,r.cs[0]);grad.addColorStop(.46,r.cs[1]);grad.addColorStop(1,r.cs[2]);
+     g.strokeStyle=grad;g.lineWidth=h*r.w;
+     for(const [span,alpha] of [[1,1],[.45,.7]]){
+       g.globalAlpha=alpha;g.lineWidth=h*r.w*span;
+       g.beginPath();
+       for(let x=-w*.06;x<=w*1.06;x+=w/48){
+         const u=x/w,y=cy+sin(u*PI*2*r.f+r.p)*h*r.amp+sin(u*PI*2*r.f*2.35+r.p*1.7)*h*r.amp*.32;
+         x<-w*.055?g.moveTo(x,y):g.lineTo(x,y);
+       }
+       g.stroke();
+     }
+     g.restore();
+   }
+   g.save();g.globalCompositeOperation='screen';
+   let seed=918273;const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+   for(let i=0;i<340;i++){
+     const sx=rnd()*w,sy=rnd()*h*.72,r=rnd();
+     const rad=r<.86?.55+rnd()*.9:1.45+rnd()*1.55;
+     g.globalAlpha=.3+rnd()*.68;g.fillStyle=['#ffffff','#d8ecff','#ffe9c4','#c3efff'][i%4];
+     g.beginPath();g.arc(sx,sy,rad,0,PI*2);g.fill();
+     if(rad>1.85){g.globalAlpha=.32;g.fillRect(sx-rad*3.6,sy-.45,rad*7.2,.9);g.fillRect(sx-.45,sy-rad*3.6,.9,rad*7.2)}
+   }
+   g.restore();
+ }
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;moodSkies.set(m.id,t);return t;
+}
 export function campus(scene,sky,tree){
  let seed=42+level*178;
  markets.length=0;
  if(level===1||level===5)for(let j=0;j<2;j++)for(const [d,s] of [[9,-1],[17,1],[45,-1],[74,1],[91,-1],[106,1],[120,-1],[147,1],[165,-1],[177,1],[211,-1],[240,1],[268,-1],[286,1]])markets.push([d+j*320,j?-s:s]);
  if(level===3)markets.push([49,-1],[108,1],[286,-1],[390,1],[491,-1]);
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- scene.background=sky;
- scene.fog=new T.FogExp2([0xffe5c0,0x97baca,0xffde9c,0xfff5db,0xffedd9,0xffeddf][level],level===1?.017:level===2?.014:.0104);
- scene.add(new T.HemisphereLight([0xffe4b6,0xbedeff,0xffdeba,0xf3fffb,0xfff9ec,0xfff4eb][level],0xa8b2ec,1.7));
- const sun=new T.DirectionalLight(level===1?0xb0dbff:0xffe1a1,[2.3,1.3,2.1,2.66,1.76,2.42][level]);
- sun.position.set(20,26,-14);scene.add(sun);
+ const mood=stageMoods[level]??stageMoods[0];
+ const skyView=moodSky(sky,mood);
+ scene.background=skyView;
+ scene.fog=new T.FogExp2(mood.fog,mood.fogDensity);
+ const [hemiSky,hemiGround,hemiPower]=mood.hemi;
+ scene.add(new T.HemisphereLight(hemiSky,hemiGround,hemiPower));
+ const sun=new T.DirectionalLight(mood.sun.color,mood.sun.intensity);
+ sun.position.set(...mood.sun.pos);scene.add(sun);
+ if(mood.rim){const rim=new T.DirectionalLight(mood.rim.color,mood.rim.intensity);rim.position.set(...mood.rim.pos);scene.add(rim)}
  // Batch architectural details and greens by 40 m section.
  const groups=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(1);
  const wall=new T.MeshLambertMaterial();
@@ -105,7 +283,7 @@ export function campus(scene,sky,tree){
  const ribbon=new T.PlaneGeometry(9.22,distance+124,1,distance+124).rotateX(-PI/2).translate(0,0,-distance/2-33);
  const coords=ribbon.attributes.position;
  for(let i=0;i<coords.count;i++)coords.setX(i,coords.getX(i)+bend(-coords.getZ(i)));
- const asphalt=new T.Mesh(ribbon,new T.MeshBasicMaterial({map:road,color:level===1?0x718fa7:0xffffff}));
+ const asphalt=new T.Mesh(ribbon,new T.MeshBasicMaterial({map:road,color:mood.road}));
  asphalt.name='asphalt';asphalt.visible=level!==0&&level!==4;scene.add(asphalt);
  if(level!==1)box(0,-.21,-distance/2,200,.34,distance+150,0x81b13d,0);
  const bark=new T.MeshBasicMaterial({map:tree,alphaTest:.51,side:T.DoubleSide});
@@ -287,9 +465,12 @@ export function campus(scene,sky,tree){
    objects.forEach(([transform,color],i)=>{m.setMatrixAt(i,transform);m.setColorAt(i,color)});
    scene.add(m);
  }
- return function frame(camera){
-   // Screen-space sky follows the camera pitch, with extra cloud detail on portrait phones.
-   sky.repeat.set(Math.min(1,.69*camera.aspect),1.76);
-   sky.offset.set(.5-sky.repeat.x*.5,-.85);
- };
+ const frame=camera=>{
+    // Screen-space sky follows the camera pitch, with extra cloud detail on portrait phones.
+    skyView.repeat.set(Math.min(1,.69*camera.aspect),1.76);
+    skyView.offset.set(.5-skyView.repeat.x*.5,-.85);
+  };
+ frame.sky=skyView;
+ frame.mood=mood;
+ return frame;
 }

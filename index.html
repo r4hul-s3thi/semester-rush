@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101c37">
 <title>SEMESTER RUSH · IIT MAHURA</title>
-<link rel="icon" type="image/png" href="./assets/favicon.png?v=5">
-<link rel="apple-touch-icon" href="./assets/favicon.png?v=5">
-<link rel="stylesheet" href="./style.css?v=5">
+<link rel="icon" type="image/png" href="./assets/favicon.png?v=6">
+<link rel="apple-touch-icon" href="./assets/favicon.png?v=6">
+<link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
 <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,6 +49,8 @@
  <div class="timer"><svg><use href="#clock"/></svg><span id="time">8:45</span><small>AM</small></div>
  <button class="icon" id="pause" aria-label="Pause run"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button>
  <div id="progress"><div id="track"><div id="filled"></div></div><span id="distance"></span></div>
+ <div id="speedo" aria-label="Speed"><b id="speedVal">0</b><small>km/h</small></div>
+ <div id="challengeTag" hidden></div>
  <div id="bubble" hidden></div><div id="cue" hidden></div>
  <div id="tip" hidden></div>
 </div>
@@ -128,5 +130,5 @@
   <button id="share" type="button" hidden>Share score</button>
  </div>
 </section>
-<script type="module" src="./src/game.js?v=5"></script>
+<script type="module" src="./src/game.js?v=6"></script>
 </body></html>

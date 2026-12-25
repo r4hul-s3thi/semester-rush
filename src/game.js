@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {student} from './runner.js';
-import {campus,paint,distance,bend,bearing} from './course.js';
+import {campus,paint,distance,bend,bearing,stageMoods} from './course.js';
 import {street} from './street.js';
 import {race} from './race.js';
 import {atmosphere} from './effects.js';
@@ -19,11 +19,28 @@ const {damp,lerp}=T.MathUtils;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const skins=[['Classic',0],['Lab Coat',3,0xf4f7ff,0x7fa6c9],['Fest Hoodie',6,0xe5387a,0x35205c],['Monsoon Raincoat',9,0xffd21f,0x17766f],['Exam Legend Gold',12,0xe7a600,0x101a33]];
-const skinKey='semester-rush.skin.1',dailyKey='semester-rush.daily.1';
+const skinKey='semester-rush.skin.1',dailyKey='semester-rush.daily.1',colorKey='semester-rush.colors.1';
+const palette=[0x2674e8,0xe5387a,0x17766f,0xffd21f,0x101a33,0xf4f7ff,0xe85d22,0x6d35e0];
 const day=(back=0)=>{const d=new Date(Date.now()-back*864e5);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
 const dailyStage=()=>[...day()].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%5;
 const clipIds=['syllabus','notes','block','proxy','roll','one_night','wait','wrong_subject'];
-let daily=false,clipDue=null,trail=[],nextSample=0,ghostData=null,ghost=null,shareText='';
+let challenge=null;
+try{
+ const raw=new URLSearchParams(location.search).get('c');
+ if(raw){
+  const p=JSON.parse(atob(raw.replace(/-/g,'+').replace(/_/g,'/')));
+  if(p&&Number.isInteger(p.s)&&p.s>=0&&p.s<5&&Number(p.t)>0&&Array.isArray(p.g))challenge=p;
+ }
+}catch{}
+function encodeChallenge(s,t,pts){
+ try{
+  const step=Math.max(1,Math.ceil(pts.length/45));
+  const g=pts.filter((_,i)=>i%step===0).map(a=>a.map(v=>Math.round(v*10)/10));
+  const b64=btoa(JSON.stringify({s,t:+t.toFixed(2),g})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return b64.length<1800?location.origin+location.pathname+'?c='+b64:location.origin+location.pathname;
+ }catch{return location.origin+location.pathname}
+}
+let daily=false,clipDue=null,trail=[],nextSample=0,ghostData=null,ghost=null,shareText='',finalStretch=false;
 const ghosts=[];
 const stars=()=>progress.scores.slice(0,5).reduce((a,b)=>a+(b||0),0);
 const nameField=$('name'),canvas=$('scene'),touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
@@ -96,7 +113,8 @@ function modal(kind,title,detail,action,other=''){
  $('wardrobe').hidden=kind!=='skins';
  $('rating').hidden=kind!=='result'||level===5;
  $('mapList').hidden=kind!=='maps';$('modal').classList.toggle('mapMode',kind==='maps');
- $('replay').hidden=kind!=='result'||!advance;
+ $('replay').hidden=kind==='paused'?false:kind!=='result'||!advance;
+ $('replay').textContent=kind==='paused'?'Restart':'Replay stage';
  $('modal').classList.toggle('result',kind==='result');
  $('modal').classList.toggle('paused',kind==='paused');
  $('mix').hidden=kind!=='paused'&&kind!=='audio';
@@ -109,7 +127,8 @@ function modal(kind,title,detail,action,other=''){
  $('close').hidden=kind==='result'||kind==='error';
  $('keys').replaceChildren();
  if(kind==='help'||kind==='paused'){
-   const rows=touch?[['Swipe left / right','Steer'],['Hold','Sprint'],['Swipe up','Jump'],['Swipe down','Slide'],['Tap Ⅱ','Pause']]:
+   const rows=kind==='paused'&&!touch?[['Esc','Resume'],['R','Restart'],['M','Mute']]:
+   touch?[['Swipe left / right','Steer'],['Hold','Sprint'],['Swipe up','Jump'],['Swipe down','Slide'],['Tap Ⅱ','Pause']]:
    [['A D   /   ← →','Steer'],['Hold W','Sprint'],['Space','Jump'],['S','Slide'],['Esc','Pause']];
    for(const [key,act] of rows){
      const row=document.createElement('div'),keycap=document.createElement('kbd');
@@ -144,13 +163,34 @@ function showMaps(){
 $('routes').onclick=showMaps;
 $('skins').onclick=()=>{
  state='help';$('wardrobe').replaceChildren();
- const have=stars(),now=read(skinKey,0);
+ const have=stars(),now=read(skinKey,0),custom=read(colorKey,null);
  skins.forEach(([name,need],i)=>{
-   const b=document.createElement('button');b.disabled=have<need;b.setAttribute('aria-pressed',i===now);
-   b.textContent=name+(have<need?'  ·  '+need+'★':i===now?'  ✓':'');
-   b.onclick=()=>{write(skinKey,i);$('skins').onclick()};$('wardrobe').append(b);
+   const b=document.createElement('button');b.disabled=have<need;b.setAttribute('aria-pressed',!custom&&i===now);
+   b.textContent=name+(have<need?'  ·  '+need+'★':!custom&&i===now?'  ✓':'');
+   b.onclick=()=>{write(skinKey,i);write(colorKey,null);$('skins').onclick()};$('wardrobe').append(b);
  });
- modal('skins','Campus wardrobe','Earn stars to unlock outfits.','Done');
+ const active=custom||skins[now]?.slice(2)||[0x2674e8,0xe85d22];
+ [['Shirt',0],['Backpack',1]].forEach(([label,idx])=>{
+   const row=document.createElement('div');row.className='swatchGroup';
+   const title=document.createElement('span');title.textContent=label;
+   const box=document.createElement('div');box.className='swatches';
+   palette.forEach(hex=>{
+     const sw=document.createElement('button');sw.type='button';
+     sw.style.background='#'+hex.toString(16).padStart(6,'0');
+     sw.setAttribute('aria-label',label+' color');
+     sw.setAttribute('aria-pressed',!!custom&&active[idx]===hex);
+     sw.onclick=()=>{const next=[...active];next[idx]=hex;write(colorKey,next);$('skins').onclick()};
+     box.append(sw);
+   });
+   row.append(title,box);$('wardrobe').append(row);
+ });
+ const rand=document.createElement('button');rand.type='button';rand.className='surprise';rand.textContent='Surprise me';
+ rand.onclick=()=>{
+   const a=palette[Math.floor(Math.random()*palette.length)],b=palette[Math.floor(Math.random()*palette.length)];
+   write(colorKey,[a,b]);$('skins').onclick();
+ };
+ $('wardrobe').append(rand);
+ modal('skins','Campus wardrobe','Pick an outfit or mix your own colors.','Done');
 };
 $('share').onclick=async()=>{
  try{
@@ -158,7 +198,7 @@ $('share').onclick=async()=>{
    else{await navigator.clipboard.writeText(shareText);$('share').textContent='Copied!'}
  }catch(e){if(e.name!=='AbortError')$('share').textContent='Copy failed'}
 };
-$('replay').onclick=()=>{choice=level;start()};
+$('replay').onclick=()=>{choice=level;start(null,daily)};
 $('controls').onclick=()=>{
  state='help';
  modal(state,'Controls','Sprint and jump to vault or wall-run. Take a lift or hop off with '+(touch?'the yellow button':'E')+'. On a cycle, tap it to pedal or hold to hop off. Jump and dodge on two wheels!','Got it');
@@ -227,9 +267,19 @@ $('rideButton').onpointerdown=e=>{
 };
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])$('rideButton').addEventListener(evt,()=>rides.release());
 $('rideButton').onclick=e=>{if(!e.detail&&!e.pointerType){useLift();rides.release()}};
+let prevLevels=null;
+function toggleMute(){
+ const on=audio.levels.music>0||audio.levels.effects>0;
+ if(on){prevLevels={music:audio.levels.music,effects:audio.levels.effects};audio.set('music',0);audio.set('effects',0)}
+ else{const restore=prevLevels||{music:65,effects:80};audio.set('music',restore.music||65);audio.set('effects',restore.effects||80)}
+ for(const key of ['music','effects']){const input=$(key);input.value=audio.levels[key];input.nextElementSibling.value=input.value+'%'}
+ speaker();
+}
 const bind=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space'];
 addEventListener('keydown',e=>{
  if(e.code==='KeyE'&&playTime()){e.preventDefault();if(!e.repeat)useLift();return}
+ if(e.code==='KeyM'&&!e.repeat&&document.activeElement!==nameField){toggleMute();return}
+ if(e.code==='KeyR'&&!e.repeat&&state==='paused'){choice=level;start(null,daily);return}
  if(e.code==='Escape'&&!e.repeat){
    if(playTime())pause();else if(['help','paused','audio','maps'].includes(state))resume();
    return;
@@ -346,13 +396,14 @@ function buildStage(){
    for(const res of resources)res.dispose();
  }
  selectMap(choice);lastMap=choice;stage=new T.Group();scene.add(stage);
- backdrop=campus(stage,skyTex,treeTex);
- scene.background=skyTex;scene.fog=stage.fog;
+  backdrop=campus(stage,skyTex,treeTex);
+  scene.background=backdrop.sky;scene.fog=stage.fog;
  world=street(stage);decorate(stage);
  guard=level===2?security(stage,touch):null;
  climate=weather(scene,renderer);
  contest=race(world,fx,touch,stage);
- document.body.dataset.stage=level;
+  document.body.dataset.stage=level;
+  document.body.dataset.mood=stageMoods[level].id;
  backdrop(camera);
 }
 
@@ -378,10 +429,16 @@ function start(carriedTime=null,isDaily=false){
  $('runnerName').textContent=profile.name;
  for(const runner of runners)runner.root.visible=runner.contact.visible=false;
  hero=runners[profile.girl?1:0];
+ const customColors=read(colorKey,null);
  const pick=skins[read(skinKey,0)]??skins[0];
- hero.outfit(stars()>=pick[1]&&pick[2]?pick.slice(2):null);
- trail=[];nextSample=0;clipDue=null;
- ghostData=level===5||daily?null:read('semester-rush.ghost.1.'+level,null);
+ hero.outfit(customColors||(stars()>=pick[1]&&pick[2]?pick.slice(2):null));
+ trail=[];nextSample=0;clipDue=null;finalStretch=false;$('play').classList.remove('final');
+ const activeChallenge=challenge&&challenge.s===level?challenge:null;
+ ghostData=activeChallenge?activeChallenge.g:(level===5||daily?null:read('semester-rush.ghost.1.'+level,null));
+ if($('challengeTag')){
+   $('challengeTag').hidden=!activeChallenge;
+   if(activeChallenge)$('challengeTag').textContent="Beating friend's "+activeChallenge.t.toFixed(2)+'s!';
+ }
  for(const g of ghosts)if(g)g.root.visible=false;
  ghost=null;
  if(ghostData?.length){
@@ -522,9 +579,10 @@ function results(){
  state='result';audio.stop();
  $('play').hidden=true;
  const got=level===5||lost?0:marks.filter(Boolean).length;
+ const shareUrl=level!==5&&!lost?encodeChallenge(level,elapsed,trail):location.origin+location.pathname;
  shareText=[profile.name+' · Semester Rush',(daily?'Daily Exam '+day()+' · ':'')+maps[level].name,
    level===5?Math.floor(lap*distance+travel)+' m':elapsed.toFixed(2)+'s'+(lost?' (failed)':''),
-   '★'.repeat(got)+'☆'.repeat(3-got),'Best combo ×'+contest.stats.longest,location.origin+location.pathname].join('\n');
+   '★'.repeat(got)+'☆'.repeat(3-got),'Best combo ×'+contest.stats.longest,shareUrl].join('\n');
  if(level===5){
    $('yourTime').textContent=Math.floor(lap*distance+travel)+' m';$('best').textContent='Best '+progress.endless+' m';
    $('summary').textContent='×'+contest.stats.longest+' best combo';
@@ -553,7 +611,8 @@ function hud(intro,finish){
  $('distance').textContent=(level===5?Math.floor(lap*distance+travel):Math.ceil(max(0,distance-travel)))+' m';
  $('stageTag').textContent=route.name+(level===5?'  •  Lap '+(lap+1):'');
  $('filled').style.width=100*clamp(travel/distance)+'%';
- $('streak').style.opacity=fast*.39;
+ if($('speedVal'))$('speedVal').textContent=Math.round(pace*3.6);
+ $('streak').style.opacity=contest.stats.rush>0?.62:fast*.39;
  const cue=$('cue');
  cue.hidden=state!=='intro';cue.textContent=level===0?'8:45 AM • Exam at 9!':level===2?(touch?'Tap':'E')+' • Hide, blend or distract':level===5?'Three strikes!':route.tip;
  $('arrival').hidden=state!=='outro'||lost||level<2;
@@ -624,7 +683,9 @@ function simulate(dt){
  const wall=stats.wall*(1-finish),ride=abs(wall);
  const stumble=min(1,stats.stun*1.64)*(1-finish);
  beat+=dt*(12.01+fast*2.69)*(1-air*.83-slide*.64)*(.13+.87*run);
- if(state==='running')audio.tick(elapsed,pace,beat,!rides.active&&!wall&&lift<0&&slide<.1,stats.car,clockBase+elapsed,level===1||level===5,rides.kind,guard?.chase);
+ finalStretch=state==='running'&&level!==5&&(distance-travel<=60||clockBase+elapsed>=285);
+ $('play').classList.toggle('final',finalStretch);
+ if(state==='running')audio.tick(elapsed,pace,beat,!rides.active&&!wall&&lift<0&&slide<.1,stats.car,clockBase+elapsed,level===1||level===5,rides.kind,guard?.chase,finalStretch);
  arrange(hero,lerp(x,Math.sign(wall)*3.58,ride),height+ride*1.16,travel,-lean*.39);
  hero.pose(beat,run,fast,air,slide,lean,stumble,lost?0:finish,lost?finish:0,stats.vault,wall);
  if(guard&&state==='running')hero.sneak(guard.sneak);
