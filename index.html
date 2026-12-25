@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101c37">
+<title>SEMESTER RUSH</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffbb18' stroke='%23111b37' stroke-width='2' d='M16 2H28L18 13H27L6 31L13 17H4Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 6 5 12 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1C3 11 4 5 7 5Z"/><path d="M6 11h4M8 9v4M15 12h.1M18 10h.1"/></symbol>
+ <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path fill="currentColor" d="M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20Z"/><path stroke="white" d="M14 5l5 5M4 15l5 5"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path stroke-width="4" d="M4 12l5 5L20 6"/></symbol>
+ <symbol id="go" viewBox="0 0 32 28"><path stroke="none" fill="currentColor" d="M0 2h8l9 12-9 12H0l9-12ZM14 2h8l9 12-9 12h-8l9-12Z"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l-4 2"/></symbol>
+</svg>
+<canvas id="scene" aria-label="Semester Rush 3D running course"></canvas>
+<div id="play" hidden>
+ <div class="sun"></div><div id="streak"></div>
+ <div id="nameplate"><i class="face"></i><span id="runnerName"></span></div>
+ <div class="timer"><svg><use href="#clock"/></svg><span id="time">8:45</span><small>AM</small></div>
+ <button class="icon" id="pause" aria-label="Pause run"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button>
+ <div id="progress"><div id="track"><div id="filled"></div></div><span id="distance"></span></div>
+ <div id="bubble" hidden></div><div id="cue" hidden></div>
+ <div id="tip" hidden></div>
+</div>
+<main id="home" hidden>
+ <div class="art"></div><div class="shade"></div><div id="motes"></div>
+ <div class="utilities">
+  <button id="controls" class="icon" aria-label="Controls"><svg><use href="#pad"/></svg><span>Controls</span></button>
+  <button id="fullscreen" class="icon" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg></button>
+ </div>
+ <h1 aria-label="Semester Rush">
+ <svg class="logo" viewBox="0 0 570 340" role="img" aria-label="Semester Rush">
+  <defs>
+   <linearGradient id="yellow" x2="0" y2="1"><stop offset="0" stop-color="#fff783"/><stop offset=".46" stop-color="#ffcf19"/><stop offset="1" stop-color="#ff8206"/></linearGradient>
+   <linearGradient id="white" x2="0" y2="1"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#c3e6ff"/></linearGradient>
+   <g id="words" text-anchor="middle" font-family="Anton">
+    <text x="296" y="133" font-size="119" textLength="453" lengthAdjust="spacingAndGlyphs">SEMESTER</text>
+    <text x="269" y="288" font-size="172" textLength="391" lengthAdjust="spacingAndGlyphs">RUSH</text>
+   </g>
+   <g id="accents">
+    <path d="M11 163H140L105 186ZM33 218H123L91 235ZM0 267H99L85 276ZM452 231H542L435 249ZM409 276H515L423 291Z"/>
+    <path d="M463 145H543L484 192H526L432 264L472 208H429Z"/>
+   </g>
+  </defs>
+  <g transform="rotate(-6 285 170) translate(35 -7) skewX(-10)" stroke-linejoin="round" stroke="#101932" fill="#101932">
+   <g transform="translate(-3 9)" stroke-width="18"><use href="#words"/><use href="#accents"/></g>
+   <use href="#accents" stroke-width="15"/><use href="#accents" fill="#ffad00" stroke="none"/>
+   <use href="#words" stroke-width="17"/>
+   <use href="#words" transform="translate(0 6)" fill="#e34b15" stroke-width="3"/>
+   <use href="#words" fill="url(#white)" stroke-width="4"/>
+   <text x="269" y="288" font-family="Anton" text-anchor="middle" font-size="172" textLength="391" lengthAdjust="spacingAndGlyphs" fill="url(#yellow)" stroke-width="4">RUSH</text>
+   <path d="M478 151H533L476 196H516L453 242L481 205H448Z" stroke="none" fill="#fff077"/>
+   <path d="M63 307l399-6L191 318Z" fill="#ff5733" stroke-width="4"/>
+  </g>
+ </svg>
+ </h1>
+ <form id="select">
+  <h2>Choose your runner</h2>
+  <div class="choices" role="group" aria-label="Choose your runner">
+   <button id="male" type="button" aria-pressed="true"><i class="face"></i><b>Male</b><svg><use href="#check"/></svg></button>
+   <button id="female" type="button" aria-pressed="false"><i class="face girl"></i><b>Female</b><svg><use href="#check"/></svg></button>
+  </div>
+  <label class="rename"><span>Name</span><input id="name" type="text" value="Shrikant" aria-label="Runner name" spellcheck="false" autocomplete="off" enterkeyhint="done"><svg><use href="#pen"/></svg></label>
+  <button class="start" type="submit"><span>Start run</span><svg><use href="#go"/></svg></button>
+ </form>
+ <a id="credit" href="https://www.instagram.com/r4hul.py/" target="_blank" rel="noopener noreferrer" aria-label="Vibe coded by r4hul.py on Instagram (opens in a new tab)">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+   <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/>
+   <circle cx="12" cy="12" r="4.5"/>
+   <circle cx="17.8" cy="6.4" r="1.25" fill="currentColor" stroke="none"/>
+  </svg>
+  <span>Vibe coded by <strong>r4hul.py</strong></span>
+ </a>
+</main>
+<div id="loading"><b>Semester <em>Rush</em></b><div class="meter"></div><span>Finding the hall ticket…</span></div>
+<section id="modal" hidden>
+ <div class="sheet">
+  <button id="close" class="icon" aria-label="Close"><svg><use href="#x"/></svg></button>
+  <span id="kicker">B.Tech · Exam day</span><h2 id="headline"></h2><p id="detail"></p>
+  <div id="record" hidden><b id="yourTime"></b><span id="best"></span></div>
+  <div id="keys"></div>
+  <button class="start" id="primary"></button>
+  <button id="secondary"></button>
+ </div>
+</section>
+<script type="module" src="./src/game.js"></script>
+</body></html>
