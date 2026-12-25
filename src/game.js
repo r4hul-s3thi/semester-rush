@@ -29,6 +29,7 @@ function save(){
  profile.name=nameField.value.trim()||'Shrikant';
  try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{saved=false}
 }
+let state='load',scene,camera,renderer,backdrop,runners,hero,others,paper,shadowTex;
 function select(girl){
  profile.girl=girl;
  $('female').setAttribute('aria-pressed',girl);$('male').setAttribute('aria-pressed',!girl);
@@ -98,7 +99,6 @@ if($('quickKeys')){
   key.textContent=k;pill.append(key,' '+act);$('quickKeys').append(pill);
  }
 }
-let state='load',scene,camera,renderer,backdrop,runners,hero,others,paper,shadowTex;
 let elapsed,phase,travel,pace,fast,x,dx,target,lift,slideAge,shake,camX,tilt,beat,previous,slow=0,leadIn;
 let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0,samples=0;
 const playTime=()=>state==='intro'||state==='running';
@@ -163,7 +163,7 @@ function setupTitle(){
  }
  titleTime=0;titleTravel=0;titleBeat=0;titleJump=-1;titleX=0;titleTarget=0;titleDx=0;
  titleSpeechAt=2.4;titleBubbleUntil=0;
- leadIn=0;travel=0;
+ leadIn=0;travel=0;lastTime=performance.now();
  $('home').classList.add('live3d');
  if($('liveTag'))$('liveTag').hidden=false;
  if($('homeBubble'))$('homeBubble').hidden=true;
