@@ -362,5 +362,22 @@ body[data-stage="5"] .timer small:after{content:'LIVES';font:14px Condensed}
  #quickKeys{display:none}
 }
 @media(prefers-reduced-motion:reduce){
- #home h1,#select,.start{animation:none}
+ #home h1,#select,.start,.liveDot{animation:none}
+}
+
+/* Live 3D animated & playable title screen */
+#home.live3d{background:transparent}
+#home.live3d .art{opacity:0;pointer-events:none;transition:opacity .45s ease}
+#home.live3d .shade{background:linear-gradient(90deg,#09142cc7 0%,#09142c5c 37%,transparent 65%),linear-gradient(0deg,#09142c82 0%,transparent 28%);pointer-events:none}
+#homeBubble{position:absolute;z-index:2;pointer-events:none;background:#fffdf4;color:var(--ink);padding:.42em .78em;border-radius:.68em;font:clamp(16px,2.45vh,28px) Bangers;letter-spacing:.04em;transform:translate(-50%,-100%) rotate(-3deg);text-align:center;width:max-content;max-width:min(15em,56vw);border:.13em solid var(--ink);box-shadow:0 .14em var(--ink)}
+#homeBubble:after{content:'';position:absolute;bottom:-.48em;left:50%;width:.65em;height:.65em;background:inherit;transform:skewX(-24deg) rotate(44deg);border:solid var(--ink);border-width:0 .13em .13em 0}
+#liveTag{position:absolute;right:var(--r);bottom:calc(var(--b) + 3.8em);z-index:2;pointer-events:none;display:inline-flex;align-items:center;gap:.5em;padding:.38em .85em;font:clamp(11px,1.55vh,15px) Condensed;letter-spacing:.08em;text-transform:uppercase;color:#eef6ff;background:#101a33d6;border:1.5px solid #fff7;border-radius:999px;backdrop-filter:blur(4px);white-space:nowrap}
+.liveDot{width:.62em;height:.62em;border-radius:50%;background:#35e06a;box-shadow:0 0 8px #35e06a;animation:livePulse 1.4s ease-in-out infinite}
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
+@media(max-aspect-ratio:1/1){
+ #home.live3d .shade{background:linear-gradient(0deg,#09142ce0 14%,#09142c78 44%,transparent 72%)}
+ #liveTag{right:50%;translate:50% 0;bottom:auto;top:calc(var(--t) + 4.1em);font-size:11px;padding:.32em .72em}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #liveTag{display:none}
 }

@@ -61,12 +61,38 @@ function start(){
    next=ctx.currentTime+.05;step=0;lastFoot=0;chirp=1;breath=2;
  }catch{playing=false}
 }
+const synth=typeof window!=='undefined'&&'speechSynthesis' in window?window.speechSynthesis:null;
+let hindiVoice=null;
+function pickHindi(){
+ if(!synth)return null;
+ const voices=synth.getVoices();
+ return voices.find(v=>/^hi(-|_|$)/i.test(v.lang))||voices.find(v=>/hindi/i.test(v.name))||null;
+}
+if(synth){
+ hindiVoice=pickHindi();
+ synth.addEventListener?.('voiceschanged',()=>{hindiVoice=pickHindi()});
+}
+function quiet(){try{synth?.cancel()}catch{}}
+function speak(text,{rate=1.08,pitch=1,lang='hi-IN',force=false}={}){
+ if(!synth||!text||levels.effects<=0||(!playing&&!force))return;
+ try{
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=lang;
+  if(!hindiVoice)hindiVoice=pickHindi();
+  if(hindiVoice)u.voice=hindiVoice;
+  u.volume=clamp(levels.effects*.01,0,1);
+  u.rate=clamp(rate,.75,1.45);
+  u.pitch=clamp(pitch,.7,1.45);
+  synth.speak(u);
+ }catch{}
+}
 function stop(){
- playing=false;if(!ctx)return;
+ playing=false;quiet();if(!ctx)return;
  bus.gain.setTargetAtTime(0,ctx.currentTime,.013);
  wind.gain.setTargetAtTime(0,ctx.currentTime,.02);engine.gain.setTargetAtTime(0,ctx.currentTime,.02);
 }
-function pause(){if(ctx)ctx.suspend().catch(()=>{})}
+function pause(){quiet();if(ctx)ctx.suspend().catch(()=>{})}
 function resume(){if(ctx)ctx.resume().catch(()=>{})}
 function sound(kind,pan=0){
  if(!playing)return;
@@ -185,4 +211,4 @@ function set(k,v){
  levels[k]=clamp(Number(v),0,100);level();
  try{localStorage.setItem(key,JSON.stringify(levels))}catch{}
 }
-export const audio={start,stop,pause,resume,sound,tick,levels,set};
+export const audio={start,stop,pause,resume,sound,tick,levels,set,speak,quiet};

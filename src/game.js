@@ -33,6 +33,13 @@ function select(girl){
  profile.girl=girl;
  $('female').setAttribute('aria-pressed',girl);$('male').setAttribute('aria-pressed',!girl);
  document.querySelector('#nameplate .face').classList.toggle('girl',girl);
+ if(state==='title'&&runners){
+  for(const r of runners)r.root.visible=r.contact.visible=false;
+  hero=runners[girl?1:0];
+  titleJump=0;
+  audio.speak(girl?'चलो जल्दी, नौ बजने वाले हैं!':'चलो भागते हैं!',{rate:1.12,pitch:girl?1.2:0.96,force:true});
+  showTitleBubble(girl?'Chalo jaldi, 9 bajne wale hain!':'Chalo bhaagte hain!');
+ }
 }
 nameField.value=profile.name;select(profile.girl);
 $('male').onclick=()=>{select(false);save()};
@@ -123,9 +130,48 @@ function modal(kind,title,detail,action,other=''){
  $('modal').hidden=false;
  $('primary').focus({preventScroll:true});
 }
+let titleTime=0,titleTravel=0,titleBeat=0,titleJump=-1,titleX=0,titleTarget=0,titleDx=0,titleSpeechAt=2.4,titleLine=0,titleBubbleUntil=0,titleUserHeard=false;
+const titleLines=[
+ ['8:45 AM! Jaldi bhaago!','आठ पैंतालीस हो गए! जल्दी भागो!'],
+ ['Hall ticket le liya kya?','हॉल टिकट ले लिया क्या?'],
+ ['Roll number yaad hai?','रोल नंबर याद है?'],
+ ['Exam hall Block A mein hai!','एग्ज़ाम हॉल ब्लॉक ए में है!']
+];
+function showTitleBubble(txt){
+ const el=$('homeBubble');if(!el)return;
+ el.textContent=txt;el.hidden=false;titleBubbleUntil=titleTime+2.6;
+}
+function triggerTitleJump(withLine=true){
+ if(state!=='title'||!hero)return;
+ if(titleJump<0)titleJump=0;
+ if(withLine){
+  titleUserHeard=true;
+  const [bub,hi]=titleLines[titleLine++%titleLines.length];
+  showTitleBubble(bub);
+  audio.speak(hi,{rate:1.12,pitch:profile.girl?1.2:0.98,force:true});
+ }
+}
+function setupTitle(){
+ if(!renderer||!runners)return;
+ buildStage();
+ for(const r of runners)r.root.visible=r.contact.visible=false;
+ hero=runners[profile.girl?1:0];
+ others=runners.slice(2);
+ for(const [i,r] of others.entries()){
+  r.lane=[-2.1,2.05,-3.35,3.25][i];
+  r.x=r.lane;r.travel=[4.4,5.6,9.2,11.1][i];r.beat=1.4*i;r.move=0;
+ }
+ titleTime=0;titleTravel=0;titleBeat=0;titleJump=-1;titleX=0;titleTarget=0;titleDx=0;
+ titleSpeechAt=2.4;titleBubbleUntil=0;
+ leadIn=0;travel=0;
+ $('home').classList.add('live3d');
+ if($('liveTag'))$('liveTag').hidden=false;
+ if($('homeBubble'))$('homeBubble').hidden=true;
+}
 function home(){
  state='title';clearInput();audio.stop();remember();
  $('home').hidden=false;$('loading').hidden=$('play').hidden=$('modal').hidden=true;
+ setupTitle();
 }
 function showMaps(){
  state='maps';$('mapList').replaceChildren();
@@ -218,7 +264,11 @@ addEventListener('keydown',e=>{
    if(playTime())pause();else if(['help','paused','audio','maps'].includes(state))resume();
    return;
  }
- if(state==='title'&&e.code==='Enter'&&document.activeElement===document.body){start();return}
+ if(state==='title'){
+  if(e.code==='Enter'&&document.activeElement===document.body){start();return}
+  if((e.code==='Space'||e.code==='ArrowUp')&&document.activeElement!==nameField){e.preventDefault();if(!e.repeat)triggerTitleJump(true);return}
+  if((e.code==='KeyA'||e.code==='ArrowLeft'||e.code==='KeyD'||e.code==='ArrowRight')&&document.activeElement!==nameField){keys.add(e.code);return}
+ }
  if(!playTime()||!bind.includes(e.code))return;
  e.preventDefault();if(e.repeat)return;
  skip();keys.add(e.code);
@@ -341,14 +391,20 @@ function buildStage(){
 }
 
 const speech=[
- [1.1,0,n=>n+', syllabus kya hai?'],
- [5.3,1,()=>'My notes! All two pages!'],
- [9.8,2,()=>'Bro, wrong block!'],
- [13.9,3,n=>n+', proxy laga de!'],
- [18,0,()=>'Roll number yaad hai?'],
- [22.5,2,()=>'One night was NOT enough!'],
- [26.4,1,n=>'Wait up, '+n+'!'],
- [31,3,()=>'I studied the wrong subject!']
+ [1.1,0,n=>n+', syllabus kya hai?',n=>n+', सिलेबस क्या है?'],
+ [5.3,1,()=>'Mere notes! Bas do page the!',()=>'मेरे नोट्स! बस दो पेज थे!'],
+ [9.8,2,()=>'Bhai, galat block hai!',()=>'भाई, गलत ब्लॉक है!'],
+ [13.9,3,n=>n+', proxy laga de!',n=>n+', प्रॉक्सी लगा दे!'],
+ [18,0,()=>'Roll number yaad hai?',()=>'रोल नंबर याद है?'],
+ [22.5,2,()=>'Ek raat kaafi NAHI thi!',()=>'एक रात काफी नहीं थी!'],
+ [26.4,1,n=>'Ruk ja, '+n+'!',n=>'रुक जा, '+n+'!'],
+ [31,3,()=>'Galat subject padh liya!',()=>'गलत सब्जेक्ट पढ़ लिया!']
+];
+const voiceCast=[
+ {rate:1.08,pitch:0.95},
+ {rate:1.15,pitch:1.18},
+ {rate:1.05,pitch:0.86},
+ {rate:1.12,pitch:1.06}
 ];
 const bubblePos=new T.Vector3();
 let lost=0,lastTime=0;
@@ -443,11 +499,15 @@ function friends(dt,intro,finish){
 function chatter(){
  if(state!=='running'||guard?.active||guard?.chase){$('bubble').hidden=true;return}
  if(spoken<speech.length&&elapsed>=speech[spoken][0]){
-   const [,id,phrase]=speech[spoken++];
-   who=others[id];dialogUntil=elapsed+2.28;
-   if(who.root.visible&&abs(who.travel-travel)<11)audio.sound('panic',who.x/4);
-   const chars=Array.from(profile.name);
-   $('bubble').textContent=phrase(chars.length>18?chars.slice(0,17).join('')+'…':profile.name);
+   const [,id,phrase,hindi]=speech[spoken++];
+   who=others[id];dialogUntil=elapsed+2.5;
+   const chars=Array.from(profile.name),shortName=chars.length>18?chars.slice(0,17).join('')+'…':profile.name;
+   $('bubble').textContent=phrase(shortName);
+   if(who.root.visible&&abs(who.travel-travel)<14){
+     audio.sound('panic',who.x/4);
+     const cast=voiceCast[id]||voiceCast[0];
+     audio.speak(hindi(shortName),cast);
+   }
  }
  const el=$('bubble');
  el.hidden=elapsed>dialogUntil||!who||lift>=0||rides.active||!$('action').hidden||!$('alert').hidden;
@@ -624,9 +684,79 @@ function simulate(dt){
  fx.draw(camera,fast,elapsed,stats.impact*(1-finish),stats.near);
  if(state==='outro'&&phase>1.98)results();
 }
+function simulateTitle(dt){
+ if(!hero||!others||!world)return;
+ titleTime+=dt;
+ titleTravel=(titleTravel+dt*5.4)%max(80,distance-40);
+ const steer=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+ if(steer)titleTarget=clamp(titleTarget+dt*steer*4.8,-2.6,2.6);
+ titleX=damp(titleX,titleTarget,8,dt);
+ titleDx=damp(titleDx,(titleTarget-titleX)*2.4,10,dt);
+ if(titleJump>=0){titleJump+=dt;if(titleJump>.78)titleJump=-1}
+ const jt=titleJump>=0?clamp(titleJump/.78):0,hy=titleJump>=0?4*jt*(1-jt)*1.28:0;
+ const air=titleJump>=0?smooth(jt*4)*smooth((1-jt)*4):0;
+ titleBeat+=dt*11.6*(1-air*.7);
+ world.frame(titleTravel,titleTime,false);
+ const m=titleTravel;
+ const floor=floorAt(m);
+ hero.root.visible=hero.contact.visible=true;
+ hero.root.position.set(titleX+bend(m),hy+floor,-m);
+ hero.root.rotation.set(0,-clamp(titleDx*.16,-.4,.4)-bearing(m),0);
+ hero.contact.position.set(titleX+bend(m)-.1,.015+floor,-m+.08);
+ hero.contact.material.opacity=.55-.28*clamp(hy);
+ hero.pose(titleBeat,1,.65,air,0,clamp(titleDx*.18,-1,1),0);
+ for(const [i,r] of others.entries()){
+  const dm=titleTravel+r.travel*.65+sin(titleTime*.7+i*1.9)*.9;
+  const rx=r.lane+sin(titleTime*1.1+i*2.1)*.45;
+  const rf=floorAt(dm);
+  r.beat+=dt*(10.8+i*.35);
+  r.root.visible=r.contact.visible=true;
+  r.root.position.set(rx+bend(dm),rf,-dm);
+  r.root.rotation.set(0,-bearing(dm),0);
+  r.contact.position.set(rx+bend(dm)-.1,.015+rf,-dm+.08);
+  r.pose(r.beat,.95,.45,0,0,0,0);
+ }
+ const mobile=innerWidth<innerHeight;
+ const sway=sin(titleTime*.55)*.38;
+ const camD=titleTravel-(mobile?4.9:4.5);
+ const side=mobile?0.35:1.65;
+ camera.position.set(bend(camD)+titleX*.38+side+sway,floor+(mobile?2.15:1.85),-camD);
+ camera.fov=mobile?58:52;camera.updateProjectionMatrix();
+ const aimD=titleTravel+(mobile?2.2:1.6);
+ camera.lookAt(bend(aimD)+titleX*.65-(mobile?0:.85),floor+(mobile?1.15:1.18),-aimD);
+ camera.updateMatrixWorld();
+ if(titleTime>=titleSpeechAt){
+  titleSpeechAt=titleTime+6.4;
+  const [bub,hi]=titleLines[titleLine++%titleLines.length];
+  showTitleBubble(bub);
+  if(titleUserHeard)audio.speak(hi,{rate:1.1,pitch:profile.girl?1.18:0.96,force:true});
+ }
+ const el=$('homeBubble');
+ if(el&&!el.hidden){
+  if(titleTime>titleBubbleUntil)el.hidden=true;
+  else{
+   bubblePos.copy(hero.root.position);bubblePos.y+=2.35;bubblePos.project(camera);
+   if(abs(bubblePos.x)>1.2||bubblePos.z>1)el.hidden=true;
+   else{
+    const pad=el.offsetWidth/2+12;
+    el.style.left=clamp((bubblePos.x*.5+.5)*innerWidth,pad,innerWidth-pad)+'px';
+    el.style.top=clamp(innerHeight*(.5-.5*bubblePos.y),78,innerHeight-150)+'px';
+   }
+  }
+ }
+ fx.step(dt,titleTime,titleTravel);
+ climate.draw(camera,titleTime,quality);
+ fx.draw(camera,.28,titleTime,0,0);
+}
+$('home').addEventListener('pointerdown',e=>{
+ if(state!=='title')return;
+ if(e.target.closest('button,a,input,label,#select,.utilities'))return;
+ triggerTitleJump(true);
+});
 function loop(now){
  requestAnimationFrame(loop);
  const real=max(0,(now-lastTime)/1000);lastTime=now;
+ if(state==='title'){simulateTitle(min(real,.08));return}
  if(!playTime()&&state!=='outro')return;
  // Measure a window of frames. A mix of 16 and 33 ms frames can be
  // consistently slow even though it never produces a long slow streak.
