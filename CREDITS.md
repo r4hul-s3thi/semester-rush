@@ -6,6 +6,8 @@ The two selectable student rigs and the four classmate variants are original pro
 
 ## Environment and artwork
 
+- The motorcycle, helmet, convertible and bicycle in `src/vehicles.js` are original CC0 1.0 models. The wheel, door and pedal animation uses Three.js transforms. Boarding and dismounts in `src/lifts.js` blend with the procedural skeleton in `src/runner.js`. Vehicle engines, horn, cycle bell, pedal, latch and skid sounds are synthesized locally.
+
 - The auto-rickshaw, animals, roadside characters, shop stalls, collectibles, archway and other street models in `src/street.js` are original procedural assets offered under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The post-processing shader and pooled particles in `src/effects.js` were created for this game.
 - The eight-bar score, percussion, ambient effects and sound cues are synthesized by `src/audio.js` with Web Audio. All music and effects are original and use no external sound recordings.
 - `src/course.js` generates the pavement texture, planting beds, architecture, clock, signs and street furniture. `src/game.js` creates the exam papers and contact shadows. The wordmark and controls use original SVG shapes and local fonts.

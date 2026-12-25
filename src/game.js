@@ -5,6 +5,7 @@ import {street} from './street.js';
 import {race} from './race.js';
 import {atmosphere} from './effects.js';
 import {audio} from './audio.js';
+import {lifts} from './lifts.js';
 
 const $=id=>document.getElementById(id);
 const {sin,cos,PI,min,max,abs}=Math;
@@ -58,12 +59,12 @@ $('fullscreen').onclick=async()=>{
 };
 
 const keys=new Set(), fingers=new Map();
-let world,contest,fx,late=false;
+let world,contest,fx,rides,late=false,pendingMove=null,liftCount=0;
 let state='load',scene,camera,renderer,backdrop,runners,hero,others,paper,shadowTex;
 let elapsed,phase,travel,pace,fast,x,dx,target,lift,slideAge,shake,camX,tilt,beat,previous,slow=0,leadIn;
 let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0;
 const playTime=()=>state==='intro'||state==='running';
-function clearInput(){keys.clear();fingers.clear()}
+function clearInput(){keys.clear();fingers.clear();rides?.release();pendingMove=null}
 function modal(kind,title,detail,action,other=''){
  $('modal').classList.toggle('result',kind==='result');
  $('modal').classList.toggle('paused',kind==='paused');
@@ -94,7 +95,7 @@ function home(){
 }
 $('controls').onclick=()=>{
  state='help';
- modal(state,'Controls','Jump or slide when the prompt turns yellow. Sprint and jump to vault or run on a striped wall. Grab your ID, hall ticket and pen before 9!','Got it');
+ modal(state,'Controls','Sprint and jump to vault or wall-run. Take a lift or hop off with '+(touch?'the yellow button':'E')+'. On a cycle, tap it to pedal or hold to hop off. Jump and dodge on two wheels!','Got it');
 };
 $('sound').onclick=()=>{
  state='audio';
@@ -128,17 +129,35 @@ window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>{if(playTime())e.preventDefault()});
 function jump(){
+ if(rides.locked){if(rides.canQueue)pendingMove=jump;return}
  if(lift<0&&slideAge>.34&&contest.stats.stun<.3&&abs(contest.stats.wall)<.09){
    slideAge=2;
-   if(!contest.takeoff(x,travel,fast>.38||keys.has('KeyW'))){lift=0;audio.sound('jump')}
+   if(rides.active||!contest.takeoff(x,travel,fast>.38||keys.has('KeyW'))){lift=0;audio.sound('jump')}
  }
 }
 function slide(){
+ if(rides.locked){if(rides.canQueue)pendingMove=slide;return}
+ if(rides.kind==='bike')return;
  if(slideAge>.79&&lift<0&&contest.stats.stun<.3&&!contest.stats.wall){slideAge=0;audio.sound('slide')}
 }
 function skip(){if(state==='intro'){phase=2.6;state='running'}}
+function liftReady(){
+ return state==='running'&&lift<0&&slideAge>.56&&contest.stats.stun<.21&&abs(contest.stats.wall)<.09;
+}
+function useLift(){
+ if(state!=='running'||$('lift').hidden||$('rideButton').hidden)return;
+ if(!rides.active&&!liftReady())return;
+ if(rides.active&&rides.kind!=='cycle'&&lift>=0)return;
+ rides.press(travel);
+}
+$('rideButton').onpointerdown=e=>{
+ e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);useLift();
+};
+for(const evt of ['pointerup','pointercancel','lostpointercapture'])$('rideButton').addEventListener(evt,()=>rides.release());
+$('rideButton').onclick=e=>{if(!e.detail&&!e.pointerType){useLift();rides.release()}};
 const bind=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space'];
 addEventListener('keydown',e=>{
+ if(e.code==='KeyE'&&playTime()){e.preventDefault();if(!e.repeat)useLift();return}
  if(e.code==='Escape'&&!e.repeat){
    if(playTime())pause();else if(state==='help'||state==='paused'||state==='audio')resume();
    return;
@@ -150,7 +169,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'||e.code==='ArrowUp')jump();
  if(e.code==='KeyS'||e.code==='ArrowDown')slide();
 });
-addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyE')rides?.release()});
 canvas.addEventListener('pointerdown',e=>{
  if(!playTime())return;
  skip();canvas.setPointerCapture(e.pointerId);
@@ -164,7 +183,7 @@ function swipe(e){
  f.swiped=false;
  const u=e.clientX-f.x,v=e.clientY-f.y;
  if(max(abs(u),abs(v))<min(52,max(25,innerWidth*.065)))return;
- if(abs(u)>abs(v))target=clamp(target+Math.sign(u)*1.78,-3.79,3.79);
+ if(abs(u)>abs(v)){if(!rides.locked)target=clamp(target+Math.sign(u)*1.78,-3.79,3.79)}
  else if(v<0)jump();else slide();
  f.x=e.clientX;f.y=e.clientY;f.swiped=true;f.last=now;
 }
@@ -225,6 +244,7 @@ async function boot(){
  backdrop=campus(scene,sky,tree);
  world=street(scene);fx=atmosphere(scene,renderer);
  contest=race(world,fx,touch);contest.reset();
+ rides=lifts(scene,fx,touch);
  shadowTex=paint(64,64,g=>{
    const f=g.createRadialGradient(32,32,1,32,32,31);
    f.addColorStop(0,'#ffffffff');f.addColorStop(.45,'#ffffff85');f.addColorStop(1,'#ffffff00');g.fillStyle=f;g.fillRect(0,0,64,64);
@@ -255,7 +275,7 @@ const speech=[
 const bubblePos=new T.Vector3();
 let lost=0,lastTime=0;
 function start(){
- contest.reset();audio.start();audio.sound('start');late=false;
+ contest.reset();rides.reset();audio.start();audio.sound('start');late=false;
  clearInput();$('modal').hidden=$('home').hidden=true;$('play').hidden=false;
  $('cue').hidden=$('tip').hidden=$('bubble').hidden=true;
  $('runnerName').textContent=profile.name;
@@ -265,7 +285,7 @@ function start(){
  for(const [i,r] of others.entries()){
    r.x=r.lane=[-1.84,1.77,-3.22,3.19][i];
    r.travel=[3.6,4.3,8,10][i];r.beat=1.49*i;r.tripAt=[16,5.3,11,23.8][i];r.tripped=false;
-   r.finished=0;r.move=0;
+   r.finished=0;r.move=0;r.wave=0;
  }
  for(const p of paper)p.visible=false;
  lastTime=performance.now();savedBest=profile.streetBest;
@@ -277,6 +297,7 @@ function arrange(r,u,y,dist,yaw){
  r.root.visible=r.contact.visible=dist-travel>-2.7||state==='intro'||state==='outro';
  const m=dist-leadIn;
  r.root.position.set(u+bend(m),y,-m);r.root.rotation.y=yaw-bearing(m);
+ r.root.rotation.x=r.root.rotation.z=0;
  r.contact.position.set(u+bend(m)-.1,.012,-m+.08);
  r.contact.material.opacity=.59-.3*clamp(y);
 }
@@ -303,6 +324,14 @@ function friends(dt,intro,finish){
    const desired=r.lane+.49*sin(i+elapsed*1.6)+.33*sin(3*i+elapsed*.81);
    const guide=contest.guide(desired,r.travel);
    let avoid=guide.target;
+   if(rides.near&&abs(r.travel-rides.vd)<3.4){
+     const gap=rides.wide?1.62:.97;
+     if(abs(avoid-rides.vx)<gap){
+       const dir=r.x<rides.vx?-1:1;
+       avoid=rides.vx+dir*gap;
+       if(abs(avoid)>3.92)avoid=rides.vx-dir*gap;
+     }
+   }
    if(abs(delta)<2&&abs(x-avoid)<1){
      const dir=(r.x>x?1:-1);
      avoid=x+dir*.97;
@@ -318,6 +347,9 @@ function friends(dt,intro,finish){
    const h=guide.jump;
    arrange(r,r.x,h*1.24,r.travel,-r.move*.1);
    r.pose(r.beat,.94*moving,.46*moving,h,guide.slide,clamp(r.move*.14,-1,1),trip);
+   const flag=rides.near&&rides.offering&&abs(delta)<8&&abs(r.x-rides.vx)<3&&h+guide.slide+trip<.1;
+   r.wave=damp(r.wave,flag?1:0,10,dt);
+   if(r.wave>.01)r.flag(rides.vx>r.x?1:-1,r.wave,elapsed);
  }
  for(const p of paper)if(p.visible){
    p.life+=dt;p.position.y=max(.028,p.position.y+(p.vy-p.life*3.21)*dt);
@@ -334,7 +366,7 @@ function chatter(){
    $('bubble').textContent=phrase(chars.length>18?chars.slice(0,17).join('')+'…':profile.name);
  }
  const el=$('bubble');
- el.hidden=elapsed>dialogUntil||!who||lift>=0||!$('action').hidden||!$('alert').hidden;
+ el.hidden=elapsed>dialogUntil||!who||lift>=0||rides.active||!$('action').hidden||!$('alert').hidden;
  if(el.hidden)return;
  bubblePos.copy(who.root.position);bubblePos.y+=2.4;bubblePos.project(camera);
  if(abs(bubblePos.x)>1.1||bubblePos.z>1||!who.root.visible){el.hidden=true;return}
@@ -344,6 +376,8 @@ function chatter(){
 }
 function end(){
  state='outro';phase=0;clearInput();
+ liftCount=rides.count;
+ rides.reset();
  lost=others.filter(o=>o.finished>0&&o.finished<=elapsed).length;
  if(late)lost=1;
  else if(!profile.streetBest||elapsed<profile.streetBest){profile.streetBest=elapsed;save()}
@@ -355,7 +389,7 @@ function results(){
  $('play').hidden=true;
  const {items,hits,longest}=contest.stats;
  const text=late?profile.name+', that was the exam bell. Sprint and watch for the yellow prompts!':lost?profile.name+', '+lost+' '+(lost===1?'classmate beat':'classmates beat')+' you to IIT MAHURA. Hold sprint to catch them!':profile.name+(items===3?', first to IIT MAHURA and fully prepared. Even the pen works!':', first to IIT MAHURA! Now, who has a spare exam kit?');
- $('summary').textContent=items+'/3 items   ·   '+hits+(hits===1?' hit':' hits')+'   ·   ×'+longest+' best combo';
+ $('summary').textContent=items+'/3 items   ·   '+hits+(hits===1?' hit':' hits')+'   ·   ×'+longest+' best combo'+(liftCount?'   ·   '+liftCount+(liftCount===1?' lift':' lifts'):'');
  $('yourTime').textContent=elapsed.toFixed(2)+'s';
  $('best').textContent=late?'9:00 AM':!savedBest||elapsed<savedBest?'Personal best!':'Best  '+savedBest.toFixed(2)+'s';
  modal('result',late?'Too late!':lost?'Backbenched!':'First to campus!',text,'Run again','Change runner');
@@ -373,7 +407,7 @@ function hud(intro,finish){
  $('streak').style.opacity=fast*.39;
  const cue=$('cue');
  cue.hidden=state!=='intro';cue.textContent='Exam at 9 AM!';
- const tip=$('tip');tip.hidden=state!=='running'||elapsed>3.2||!$('action').hidden;
+ const tip=$('tip');tip.hidden=state!=='running'||elapsed>3.2||!$('action').hidden||rides.active;
  if(!tip.hidden&&!tip.childNodes.length){
    if(touch)tip.textContent='Swipe to steer, jump or slide  •  Hold to sprint';
    else tip.innerHTML='<kbd>A D</kbd> Steer <kbd>W</kbd> Sprint <kbd>Space</kbd> Jump <kbd>S</kbd> Slide';
@@ -389,13 +423,17 @@ function simulate(dt){
  leadIn=state==='intro'?7.4*(1-(phase/2.45)**2):0;
  if(state==='running'){
    elapsed+=dt;
+   rides.step(dt,travel,x,liftReady(),lift<0&&slideAge>.51);
+   if(pendingMove&&!rides.locked){const move=pendingMove;pendingMove=null;move()}
    const steer=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-   if(steer)target=clamp(target+dt*steer*6.6,-3.79,3.79);
+   if(rides.car)target=rides.autoLane;
+   else if(steer&&!rides.locked)target=clamp(target+dt*steer*(rides.active?8.4:6.6),-3.79,3.79);
    let sprint=keys.has('KeyW');
    for(const f of fingers.values())if(performance.now()-f.t>148)sprint=true;
-   fast=damp(fast,sprint?1:0,5,dt);
+   fast=damp(fast,rides.active?clamp((rides.power-6)/6):sprint?1:0,5,dt);
    const stunned=stats.stun>.19;
-   pace=damp(pace,(6.1+fast*4.4+(stats.boost>.01?.85:0))*(stunned?.32:1),stunned?18:9,dt);
+   const desired=rides.active?rides.power:(6.1+fast*4.4+(stats.boost>.01?.85:0));
+   pace=damp(pace,desired*(stunned?.32:1),stunned?18:rides.active?6:9,dt);
    travel+=dt*pace;
    if(lift>=0){lift+=dt;if(lift>.804){lift=-1;shake=.083;audio.sound('land')}}
    slideAge+=dt;
@@ -413,33 +451,34 @@ function simulate(dt){
  const air=smooth(jumpT*4)*smooth((1-jumpT)*4);
  const slide=smooth(slideAge/.135)*smooth((.79-slideAge)/.21);
  const run=(1-finish)*(state==='intro'?smooth(phase/1.58):1);
- world.frame(travel,elapsed);
- if(state==='running')contest.update(dt,elapsed,x,travel,pace,height,slide,fast);
+ world.frame(travel,elapsed,rides.car);
+ if(state==='running')contest.update(dt,elapsed,x,travel,pace,height,slide,fast,rides.kind);
  const wall=stats.wall*(1-finish),ride=abs(wall);
  const stumble=min(1,stats.stun*1.64,(1.04-stats.stun)*8)*(1-finish);
  beat+=dt*(12.01+fast*2.69)*(1-air*.83-slide*.64)*(.13+.87*run);
- if(state==='running')audio.tick(elapsed,pace,beat,!wall&&lift<0&&slide<.1,stats.car,elapsed,(travel>65&&travel<155)||(travel>210&&travel<287));
+ if(state==='running')audio.tick(elapsed,pace,beat,!rides.active&&!wall&&lift<0&&slide<.1,stats.car,elapsed,(travel>65&&travel<155)||(travel>210&&travel<287),rides.kind);
  arrange(hero,lerp(x,Math.sign(wall)*3.58,ride),height+ride*1.16,travel,-lean*.39);
  hero.pose(beat,run,fast,air,slide,lean,stumble,lost?0:finish,lost?finish:0,stats.vault,wall);
+ rides.frame(dt,elapsed,x,travel,pace,lean,height,slide,hero,stats);
  friends(dt,intro,finish);
  // Position lags a turn, aim leads it. Counter-roll and FOV increase with speed.
  const mobile=innerWidth<innerHeight;
  const positionX=clamp(x,-3.15,3.15);
  camX=damp(camX,positionX,7.9,dt);
  shake=damp(shake,0,17,dt);
- const angle=(intro*2.84+finish*2.78)*(x>0?-1:1);
- const radius=(mobile?4.94:4.25)-intro*1.92+fast*.2-finish*.88;
+ const angle=(intro*2.84+finish*2.78)*(x>0?-1:1)-rides.yaw*(mobile?.68:1);
+ const radius=(mobile?4.94:4.25)-intro*1.92+fast*.2-finish*.88+rides.cam*(rides.car?1.41:.56);
  const headBob=sin(beat*2)*.019*run;
  const jolt=stats.impact*(1-finish)*sin(elapsed*67);
- const camY=2.53+.37*height+.55*ride-.58*slide+headBob-shake-1.26*intro-1.39*finish+.137*jolt;
+ const camY=2.53+.37*height+.55*ride-.58*slide+headBob-shake-1.26*intro-1.39*finish+.137*jolt+rides.cam*(rides.car?1.18:.29);
  const camD=travel-leadIn-cos(angle)*radius;
  camera.position.set(camX+bend(camD)+sin(angle)*radius+.14*jolt,camY,-camD);
- camera.fov=(mobile?59:50)+6*fast-5*intro-3*slide;camera.updateProjectionMatrix();
+ camera.fov=(mobile?59:50)+6*fast-5*intro-3*slide+2*rides.cam;camera.updateProjectionMatrix();
  frameResult(finish);
  const aimY=1.16+.47*height+.59*ride-.34*slide-.09*finish+.1*intro;
  const aimD=travel-leadIn+(1-intro-finish)*1.38;
  camera.lookAt(bend(aimD)+lerp(x*.84,camX,intro+finish),aimY,-aimD);
- tilt=damp(tilt,.046*lean-.068*intro+.14*wall+.07*jolt,8,dt);
+ tilt=damp(tilt,.046*lean-.068*intro+.14*wall+.07*jolt+rides.roll,8,dt);
  camera.rotateZ(tilt);camera.updateMatrixWorld();
  if(state==='outro'){
    for(const r of others){
@@ -447,6 +486,7 @@ function simulate(dt){
    }
  }
  hud(intro,finish);chatter();
+ rides.display(pace,travel,liftReady());
  fx.step(dt,elapsed,travel);
  fx.draw(camera,fast,elapsed,stats.impact*(1-finish),stats.near);
  if(state==='outro'&&phase>1.98)results();

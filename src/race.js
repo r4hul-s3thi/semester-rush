@@ -35,7 +35,7 @@ export function race(street,fx,touch){
    if(h&&sprinting)vaultAt=h.m;
    return false;
  }
- function update(dt,t,x,d,speed,height,slide,fast){
+ function update(dt,t,x,d,speed,height,slide,fast,vehicle){
    stats.near=max(0,stats.near-dt*3);stats.impact=max(0,stats.impact-dt*3.55);
    stats.stun=max(0,stats.stun-dt);stats.boost=max(0,stats.boost-dt);
    stats.vault=vaultAt&&height>0?max(0,1-abs(d-vaultAt)/3.46):0;
@@ -59,7 +59,8 @@ export function race(street,fx,touch){
      alert(names[item.id]+'  +1','good',t,1.28);
    }
    for(const h of street.hazards){
-     const ahead=h.m-d,edge=abs(h.x-x)-h.r-.214;
+     const ahead=h.m-d,edge=abs(h.x-x)-h.r-(vehicle==='bike'?.346:.214);
+     if(vehicle==='car'){if(ahead<=h.front)h.done=true;continue}
      if(h.type==='auto')stats.car=max(stats.car,1-abs(ahead)/21);
      if(h.done)continue;
      if(ahead>29)continue;
@@ -95,7 +96,7 @@ export function race(street,fx,touch){
      nextDust=t+(slide>.1||onWall?.041:.123);
      if(height<.08)fx.burst(wx,.081+abs(stats.wall),-d+.19,onWall?'star':'dust',slide>.1?6:2);
    }
-   const strip=street.walls.find(w=>w.d-d>3.9&&w.d-d<13&&x*w.s>2.65);
+   const strip=!vehicle&&street.walls.find(w=>w.d-d>3.9&&w.d-d<13&&x*w.s>2.65);
    const prompt=$('action');
    prompt.hidden=!threat&&!strip||onWall||stats.stun>.54;
    if(!prompt.hidden){
@@ -106,6 +107,7 @@ export function race(street,fx,touch){
        const dodge=threat.move==='dodge',duck=threat.move==='slide';
        cmd=dodge?(threat.x>0?'← Left':'Right →'):duck?(touch?'↓ Swipe':'S · Slide'):(touch?'↑ Swipe':'Space');
        description=labels[threat.type];
+       if(vehicle==='cycle'&&duck&&!touch)cmd='S · Duck';
      }else {cmd=touch?'Hold + ↑':'W + Space';description='Wall run'}
      $('move').textContent=cmd;$('obstacle').textContent=description;
      const eta=strip?(strip.d-d-3.9)/max(speed,5):closest;

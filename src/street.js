@@ -9,7 +9,7 @@ const plate=new T.PlaneGeometry();
 const textures=new Map();
 const dims=(v,a,b)=>max(a,min(b,v));
 let shade;
-function shadow(root,x,z,w,d){
+export function shadow(root,x,z,w,d){
  shade??=new T.MeshBasicMaterial({map:paint(96,96,g=>{
  const s=g.createRadialGradient(48,48,3,48,48,47);
  s.addColorStop(0,'#171431ac');s.addColorStop(.65,'#261b45a1');s.addColorStop(1,'#25214a00');
@@ -19,7 +19,7 @@ function shadow(root,x,z,w,d){
  m.position.set(x,.014,z);m.rotation.x=-PI/2;m.scale.set(w,d,1);root.add(m);return m;
 }
 // Merge the rigid parts of a prop into a single indexed, vertex-coloured mesh.
-function model(){
+export function model(){
  const root=new T.Group(), pos=[],norm=[],color=[],idx=[];
  function part(geo,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
    const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz));
@@ -82,7 +82,7 @@ function arch(){
  }
  return bake();
 }
-function auto(){
+export function auto(){
  const {box,oval,tube,sign,root,bake}=model();
  box(ink,0,.36,0,1.54,.2,2.04);box(0x008354,0,.64,0,1.54,.54,2.09);
  box(gold,0,.91,0,1.55,.18,2.1);box(ink,0,1.2,-.94,1.53,.65,.13);
@@ -425,7 +425,7 @@ export function street(scene){
    for(const h of hazards){h.done=false;h.warned=false;h.hit=false;h.m=h.d;h.x=h.lane}
    for(const it of items){it.taken=false;it.o.visible=true}
  }
- function frame(travel,t){
+ function frame(travel,t,carPassenger=false){
    gait.value=t;
    for(const {o,d} of props)o.visible=d>travel-16&&d<travel+158;
    for(const {o,d} of special){o.visible=d>travel-14&&d<travel+115;o.rotation.x=.038*sin(t*3+d)}
@@ -446,6 +446,8 @@ export function street(scene){
      const vehicle=h.type==='auto', dog=h.type==='dog';
      h.m=h.d+(vehicle?dims(delta,-8,24)*.45:0);
      h.x=h.lane+(dog?sin(a*1.45)*2.1:h.type==='cow'?-.4*a:vehicle?.24*a:h.type==='prof'?a*1.23:0);
+     if(carPassenger&&dog)h.x+=2.8*dims((19-delta)/12,0,1);
+     if(carPassenger&&h.type==='senior')h.x-=.62*dims((26-delta)/13,0,1);
      h.o.visible=h.type==='water'?delta> -5.8:h.m-travel>-(h.front+.23)&&!(h.hit&&h.m-travel<.25);
      if(!h.o.visible)continue;
      const heading=h.type==='cow'?-2.9:dog?PI:vehicle?.03:h.type==='prof'?.4*sin(t*4):0;

@@ -214,3 +214,37 @@ kbd{font: .85em Barlow;text-transform:uppercase;background:#e1e6ed;min-width:5em
  #items{top:calc(var(--t) + 6.25em)}
  #items span{font-size:1.56em}
 }
+
+/* One context control for all three rides. */
+#lift{position:absolute;bottom:max(13vh,env(safe-area-inset-bottom));right:var(--r);font-size:clamp(8px,1.29vh,14px);width:20em;transform:skew(-5deg);text-transform:uppercase;text-align:center;z-index:2}
+.rideCard,#rideButton{display:flex;align-items:center;width:100%;border:.25em solid var(--ink);border-radius:1em;box-shadow:0 .35em 0 var(--ink);gap:1em}
+.rideCard{position:relative;padding:1em 1.2em 1.3em;background:#101a33f7;color:white;text-align:left;overflow:hidden}
+.rideCard:after{content:'';position:absolute;bottom:0;height:.4em;left:0;width:100%;background:var(--sun);transform-origin:left;transform:scaleX(var(--level))}
+.rideCard b{font:2em Condensed;display:block;line-height:1.13;white-space:nowrap}
+.rideCard span{font:1.39em Condensed;color:#d0e5ff;white-space:nowrap}
+.rideCard svg{width:4.3em;height:4.3em;flex-shrink:0;color:var(--sun)}
+#lift g{display:none}
+#lift[data-kind=bike] .bikeIcon,#lift[data-kind=car] .carIcon,#lift[data-kind=cycle] .cycleIcon{display:inline}
+#rideButton{margin-top:.7em;cursor:pointer;pointer-events:auto;justify-content:center;background:linear-gradient(#ffe963,#ffb516);color:var(--ink);height:5.5em;box-shadow:0 .35em var(--ink),inset 0 -.4em #f58713}
+#rideKey{font:2em Condensed;min-width:1.45em;background:var(--ink);color:white;padding:.08em .25em}
+#rideKey:empty{display:none}
+#rideLabel{font:2.6em Condensed}
+#rideButton svg{width:2.1em;height:2.1em}
+#rideButton.pumping,#rideButton:active{background:#fff28e;translate:0 .25em}
+#holdExit{display:inline-block;background:var(--ink);color:white;font:1.45em Condensed;border-radius:0 0 .42em .42em;padding:.42em .7em .24em}
+@media(orientation:portrait){
+ #lift{font-size:min(1.99vw,10px);bottom:max(18vh,calc(env(safe-area-inset-bottom) + 10vh));right:max(4vw,env(safe-area-inset-right));width:19.6em}
+ .rideCard{gap:.55em;padding:.76em .72em 1em}
+ .rideCard svg{width:3.92em;height:3.92em}
+ #rideButton{min-height:44px}
+ #lift:not(.offer){display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:.65em;width:auto;bottom:max(4.7vh,env(safe-area-inset-bottom))}
+ #lift:not(.offer) #rideButton{margin:0;width:17.5em}
+ #lift:not(.offer) #holdExit{position:absolute;right:1.7em;top:100%}
+ #play:has(#lift:not(.offer):not([hidden])) :is(#action,#alert){bottom:max(16vh,calc(env(safe-area-inset-bottom) + 58px))}
+ #lift:not(.offer) .rideCard{min-width:19.6em}
+ #lift:not(.offer) .rideCard b{font-size:1.97em}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #lift{font-size:7.3px;bottom:max(6vh,env(safe-area-inset-bottom));width:19.5em}
+ .rideCard{padding:.62em .88em .96em}
+}

@@ -27,6 +27,18 @@
   <span title="Pen"><svg><use href="#pen"/></svg>Pen</span>
  </div>
  <div id="combo" hidden></div>
+ <aside id="lift" hidden>
+  <div class="rideCard">
+   <svg viewBox="0 0 44 32" aria-hidden="true">
+    <g class="bikeIcon"><circle cx="9" cy="22" r="7"/><circle cx="35" cy="22" r="7"/><path d="M9 22l9-7 5 7h3l5-13 4 13M28 5h4l2 6M5 9l10 3h6l6-4h4l-5 10-6 1-7-6Z"/></g>
+    <g class="carIcon"><circle cx="10" cy="24" r="5"/><circle cx="34" cy="24" r="5"/><path d="M5 23H2v-9l7-1 6-8h12l7 8 7 2v8h-2M15 24h14M9 13h25M22 5v8"/></g>
+    <g class="cycleIcon"><circle cx="9" cy="22" r="7"/><circle cx="35" cy="22" r="7"/><path d="M9 22l7-12 5 12H9m12 0 9-12H16l-2-4m-4 0h8m17 16L28 4h5"/></g>
+   </svg>
+   <div><b id="rideName"></b><span id="rideInfo"></span></div>
+  </div>
+  <button id="rideButton" type="button"><kbd id="rideKey"></kbd><span id="rideLabel"></span><svg><use href="#go"/></svg></button>
+  <small id="holdExit">Hold to hop off</small>
+ </aside>
  <div id="action" hidden><span id="obstacle"></span><b id="move"></b></div>
  <div id="alert" hidden></div>
  <div id="nameplate"><i class="face"></i><span id="runnerName"></span></div>

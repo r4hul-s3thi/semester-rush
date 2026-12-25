@@ -66,6 +66,18 @@ function sound(kind,pan=0){
  if(!playing)return;
  const tone=(a,b,c,d,type,delay=0)=>voice(a,b,c,d,type,delay,fx,.006,pan);
  switch(kind){
+   case 'bikeCall':case 'bikeStart':
+     tone(73,kind==='bikeCall'?182:264,.48,.109,'sawtooth');tone(117,326,.3,.092,'triangle',.14);break;
+   case 'carCall':case 'jam':case 'carStart':
+     if(kind==='carStart'){tone(52,125,.51,.18,'triangle');break}
+     for(const d of [0,.205])for(const f of [344,431])tone(f,f*.977,kind==='jam'?.35:.16,.058,'square',d);break;
+   case 'cycleCall':case 'cycleStart':
+     for(const d of [0,.133])for(const f of [1374,2110,2821])tone(f,f*.998,.72,.055,'sine',d);break;
+   case 'pedal':tone(1380,412,.082,.133,'noise');tone(493,394,.085,.042,'triangle',.06);break;
+   case 'board':tone(240,3430,.32,.212,'noise');tone(294,540,.22,.058,'sine');break;
+   case 'off':tone(2210,248,.47,.23,'noise');tone(523,392,.23,.042,'triangle');break;
+   case 'skid':tone(2640,413,.64,.34,'noise');tone(681,345,.37,.052,'sawtooth');break;
+   case 'door':case 'lock':tone(126,47,.264,.34,'sine');tone(1330,414,.16,.224,'noise');tone(890,240,.11,.14,'noise',.077);break;
    case 'start':for(const d of [0,.14,.28])tone(1180,1150,.23,.08,'sine',d);break;
    case 'jump':case 'wall':tone(290,1820,.43,.21,'noise');tone(180,450,.18,.04,'triangle');break;
    case 'slide':tone(2820,280,.64,.26,'noise');tone(112,58,.26,.1,'triangle');break;
@@ -114,19 +126,21 @@ function song(tempo){
    step++;next+=30/tempo;
  }
 }
-function tick(t,pace,beat,ground,nearCar,elapsed,market){
+function tick(t,pace,beat,ground,nearCar,elapsed,market,vehicle){
  if(!ctx||!playing||ctx.state!=='running')return;
  song(123+Math.min(30,elapsed*.51)+pace*.9);
  wind.gain.setTargetAtTime(.031+.008*pace,ctx.currentTime,.11);
- motor.frequency.setTargetAtTime(75+nearCar*46+sinus(t*29)*5,ctx.currentTime,.04);
- engine.gain.setTargetAtTime(.104*nearCar,ctx.currentTime,.08);
+ const bike=vehicle==='bike',car=vehicle==='car';
+ const rpm=bike?84+pace*6.25:car?47+pace*3.83:75+nearCar*46;
+ motor.frequency.setTargetAtTime(rpm+sinus(t*29)*5+sinus(t*6)*4,ctx.currentTime,.04);
+ engine.gain.setTargetAtTime((bike?.142:car?.125:.104*nearCar)*(1+.12*sinus(t*52)),ctx.currentTime,.08);
  const foot=Math.floor(beat/Math.PI);
  if(foot!==lastFoot&&ground&&pace>1){
    voice(market?142:114,54,.107,.164,'sine');
    voice(market?1850:1170,343,.098,.196,'noise',0,fx,.003,foot%2?.15:-.15);
  }
  lastFoot=foot;
- if(t>breath){
+ if(t>breath&&!vehicle){
    breath=t+1.97-pace*.091;
    voice(1341,643,.46,.017+.005*pace,'noise',0,fx,.103);
  }

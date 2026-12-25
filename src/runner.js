@@ -212,6 +212,7 @@ export function student(index){
    return q+.5*f*((r-p)+f*((2*p-5*q+4*r-s)+f*(3*(q-r)+s-p)));
  }
  function pose(t,run,fast,air,slide,lean,trip=0,win=0,loss=0,vault=0,wall=0){
+   hem.scale.y=1;bag.scale.z=1;
    const cycle=t*4/PI, stride=sin(t), bob=cos(t*2-1.38);
    const drive=run*(1-air)*(1-slide)*(1-trip)*(1-win);
    const sway=drive*stride;
@@ -258,5 +259,46 @@ export function student(index){
      lower.rotation.x*=1-.81*plant;
    }
  }
- return {root,pose,edge,mesh};
+ // Crossfade into a seated pose. Solve the cyclist's two leg links from the
+ // moving pedal positions so each ankle stays on its own crank.
+ function sit(kind,w,crank,lean,duck,swing,driver=false){
+   const bike=kind==='bike',car=kind==='car',cycle=kind==='cycle';
+   const y=car?.591:bike?(driver?.896:1.039):1.016;
+   const forward=car?.06:bike?(driver?.41:.16):.41+duck*.96;
+   const blend=(a,b)=>mix(a,b,w);
+   const rotate=(bone,x,y,z)=>{
+     const p=bone.rotation;p.set(blend(p.x,x),blend(p.y,y),blend(p.z,z));
+   };
+   pelvis.position.y=blend(pelvis.position.y,y+(cycle?.012*sin(2*crank):0));
+   rotate(pelvis,0,-.44*swing,cycle?.036*sin(crank):0);
+   rotate(spine,-forward-.29*abs(swing),.34*swing,lean*.26);
+   rotate(head,forward*.72,-lean*.49,-lean*.22);
+   hem.scale.y=blend(1,.57);bag.scale.z=blend(1,car||driver?.39:1);
+   for(const {thigh,shin,foot,s} of legs){
+     let h=car?1.56:1.18,k=car?-1.12:-1.64;
+     if(cycle){
+       const down=y-.02-(.425+s*.165*cos(crank));
+       const front=.162-s*.165*sin(crank);
+       k=-Math.acos(min(1,max(-1,(down*down+front*front-.42**2-.407**2)/(.84*.407))));
+       h=Math.atan2(front,down)-Math.atan2(.407*sin(k),.42+.407*cos(k));
+     }
+     const across=max(0,s*swing);
+     rotate(thigh,h+.51*across,0,s*((cycle?.091:car?.09:.37)+across*1.15));
+     rotate(shin,k-.38*across,0,0);
+     rotate(foot,-h-k-.13,0,0);
+   }
+   for(const {upper,lower,s} of arms){
+     const rest=car&&!driver;
+     rotate(upper,rest?.21:forward+.59+.26*duck,0,s*(rest?.17:.24+.39*abs(swing)));
+     rotate(lower,rest?.53:.79+.34*duck,-s*.15,-s*.09);
+   }
+ }
+ function flag(side,wave,t){
+   const {upper,lower}=arms[side>0?1:0];
+   upper.rotation.z=mix(upper.rotation.z,side*(2.41+.18*sin(t*13)),wave);
+   upper.rotation.x=mix(upper.rotation.x,.03,wave);
+   lower.rotation.x=mix(lower.rotation.x,.26,wave);
+   lower.rotation.z=mix(lower.rotation.z,side*(.28+.37*sin(t*13)),wave);
+ }
+ return {root,pose,sit,flag,edge,mesh};
 }

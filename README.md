@@ -4,7 +4,7 @@
 
 It's 8:45 AM. Your B.Tech exam starts at 9. Race four backbenchers down Hostel Road, through the market and across the finish line at **IIT MAHURA**.
 
-Phase 2 is a 320 m street race. Choose a runner, enter a name and press Start run. The runner moves forward automatically. The exam clock advances one minute every four seconds of play.
+Phase 3 is a 320 m street race with three optional lifts. Choose a runner, enter a name and press Start run. The runner moves forward automatically. The exam clock advances one minute every four seconds of play.
 
 | Move | Keyboard | Touch |
 | --- | --- | --- |
@@ -14,9 +14,21 @@ Phase 2 is a 320 m street race. Choose a runner, enter a name and press Start ru
 | Slide | S | Swipe down |
 | Vault | Sprint and jump at a barricade | Hold and swipe up at a barricade |
 | Wall run | Sprint near the striped wall and jump | Hold by the wall and swipe up |
+| Take a lift | E | Tap Take lift |
+| Hop off a bike or car | E | Tap Hop off |
+| Pedal a cycle | Tap E repeatedly | Tap Pedal repeatedly |
+| Return a cycle | Hold E | Hold Pedal |
 | Pause | Esc | Tap pause |
 
-Move early to avoid autos and the professor. Time your jump or slide as the prompt turns yellow. String together close calls and clean moves for a combo and short speed boosts. Hits break the combo and slow you down. Collect the ID card, hall ticket and pen inside the gold rings. In this phase the collection appears in your results. Gate checks and ride mechanics are for later phases.
+Move early to avoid autos and the professor. Time your jump or slide as the prompt turns yellow. String together close calls and clean moves for a combo and short speed boosts. Hits break the combo and slow you down. Collect the ID card, hall ticket and pen inside the gold rings. In this phase the collection appears in your results. Gate checks come later.
+
+## Catch a lift
+
+Flag a ride when the yellow control appears. Each offer expires as its bar runs out. Let it pass to keep running. Each driver has a drop point and you can hop off early.
+
+- **Friend’s bike** arrives near the start. Steer and jump over the first barricade. Hitting an obstacle ends the ride.
+- **Senior’s car** appears after the first low rail. The senior drives through the market and protects you from hazards. Stay for the traffic jam or get out and run.
+- **Junior’s cycle** arrives after the first wall run. Tap to build speed, dodge the auto and duck under the next rail. The meter shows your remaining pedal power.
 
 The speaker button and pause menu have separate music and effects sliders. The audio starts when you begin a run. The game stores the runner, sound levels and fastest street time in local storage.
 
