@@ -69,10 +69,28 @@ let progress={unlocked:0,selected:0,bests:[],scores:[],kit:0,endless:0,clocks:[0
 try{const p=JSON.parse(localStorage.getItem(campaignKey));if(p&&Array.isArray(p.scores))Object.assign(progress,p)}catch{}
 choice=progress.selected;
 function remember(){
- progress.selected=choice;$('startLabel').textContent=maps[choice].name;
+ progress.selected=choice;
+ const m=maps[choice];
+ $('startLabel').textContent=m.name;
+ if($('stageCode'))$('stageCode').textContent=choice===5?'∞':'0'+(choice+1);
+ if($('stageMeta')){
+  const stars=choice===5?'':progress.scores[choice]?' · '+'★'.repeat(progress.scores[choice])+'☆'.repeat(3-progress.scores[choice]):'';
+  $('stageMeta').textContent=choice===5?'Open road · Best '+progress.endless+' m':m.subtitle+' · '+m.length+' m'+stars;
+ }
+ if($('homeStars')){
+  const total=[0,1,2,3,4].reduce((n,i)=>n+(progress.scores[i]||0),0);
+  $('homeStars').textContent='★ '+total+'/15';
+ }
  try{localStorage.setItem(campaignKey,JSON.stringify(progress))}catch{}
 }
 remember();
+const quickHints=touch?[['Swipe','Steer'],['Hold','Sprint'],['↑','Jump'],['↓','Slide']]:[['A/D','Steer'],['W','Sprint'],['Space','Jump'],['S','Slide'],['Enter','Play']];
+if($('quickKeys')){
+ for(const [k,act] of quickHints){
+  const pill=document.createElement('span'),key=document.createElement('kbd');
+  key.textContent=k;pill.append(key,' '+act);$('quickKeys').append(pill);
+ }
+}
 let state='load',scene,camera,renderer,backdrop,runners,hero,others,paper,shadowTex;
 let elapsed,phase,travel,pace,fast,x,dx,target,lift,slideAge,shake,camX,tilt,beat,previous,slow=0,leadIn;
 let quality=2,spoken=0,dialogUntil=0,who=0,savedBest=0,samples=0;
@@ -123,6 +141,7 @@ function showMaps(){
  modal('maps','Choose a route','Finish each stage before the bell to unlock the next.','Back');
 }
 $('routes').onclick=showMaps;
+if($('stageChip'))$('stageChip').onclick=showMaps;
 $('replay').onclick=()=>{choice=level;start()};
 $('controls').onclick=()=>{
  state='help';

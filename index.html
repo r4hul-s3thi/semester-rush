@@ -53,6 +53,10 @@
 </div>
 <main id="home" hidden>
  <div class="art"></div><div class="shade"></div><div id="motes"></div>
+ <div id="homeHud" aria-label="Exam status">
+  <span class="bellBadge"><svg><use href="#clock"/></svg>8:45 AM <b>→</b> 9:00 AM</span>
+  <span class="starBadge" id="homeStars">★ 0/15</span>
+ </div>
  <div class="utilities">
   <button id="routes" class="icon"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg> Maps</button>
   <button id="sound" class="icon" aria-label="Sound settings"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wave" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg></button>
@@ -93,7 +97,13 @@
    <button id="female" type="button" aria-pressed="false"><i class="face girl"></i><b>Female</b><svg><use href="#check"/></svg></button>
   </div>
   <label class="rename"><span>Name</span><input id="name" type="text" value="Shrikant" aria-label="Runner name" spellcheck="false" autocomplete="off" enterkeyhint="done"><svg><use href="#pen"/></svg></label>
-  <button class="start" type="submit"><span id="startLabel">Hostel Rush</span><svg><use href="#go"/></svg></button>
+  <button id="stageChip" type="button" aria-label="Change route">
+   <span class="stageCode" id="stageCode">01</span>
+   <span class="stageMeta" id="stageMeta">Hostel B • Run to the roof · 400 m</span>
+   <span class="stageSwap">Change</span>
+  </button>
+  <button class="start" type="submit"><span class="ctaText"><em class="playKicker">PLAY</em><span id="startLabel">Hostel Rush</span></span><svg><use href="#go"/></svg></button>
+  <div id="quickKeys" aria-label="Quick controls"></div>
  </form>
  <a id="credit" href="https://www.instagram.com/r4hul.py/" target="_blank" rel="noopener noreferrer" aria-label="Vibe coded by r4hul.py on Instagram (opens in a new tab)">
   <svg viewBox="0 0 24 24" aria-hidden="true">
