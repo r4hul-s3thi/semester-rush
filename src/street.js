@@ -509,8 +509,9 @@ export function street(scene){
      h.x=h.lane+(dog?sin(a*1.45)*2.1:h.type==='cow'?-.4*a:vehicle?.24*a:h.type==='prof'?a*1.23:0);
      if(carPassenger&&dog)h.x+=2.8*dims((19-delta)/12,0,1);
      if(carPassenger&&h.type==='senior')h.x-=.62*dims((26-delta)/13,0,1);
-     h.o.visible=h.type==='water'?delta> -5.8:h.m-travel>-(h.front+.23)&&!(h.hit&&h.m-travel<.25);
+     h.o.visible=h.type==='water'?delta> -9.5:h.m-travel>-9.5;
      if(!h.o.visible)continue;
+     if(h.hit&&h.m-travel<.5)h.x+=Math.sign(h.x||1)*.08;
      const heading=h.type==='cow'?-2.9:dog?PI:vehicle?.03:h.type==='prof'?.4*sin(t*4):0;
      place(h.o,h.x,h.m,dog?.088*abs(sin(t*12)):0,heading);
      if(vehicle)h.o.rotation.z=sin(t*9.3)*.014;

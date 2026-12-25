@@ -462,7 +462,8 @@ function start(carriedTime=null,isDaily=false){
  simulate(0);
 }
 function arrange(r,u,y,dist,yaw){
- r.root.visible=r.contact.visible=dist-travel>-2.7||state==='intro'||state==='outro';
+ const gap=dist-travel;
+ r.root.visible=r.contact.visible=(gap>-9.5&&gap<115)||state==='intro'||state==='outro';
  const m=dist-leadIn;
  const floor=floorAt(m);r.root.position.set(u+bend(m),y+floor,-m);r.root.rotation.y=yaw-bearing(m);
  r.root.rotation.x=r.root.rotation.z=0;

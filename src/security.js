@@ -118,8 +118,9 @@ export function security(scene,touch){
    officer.root.position.set(px,0,-pd);officer.root.rotation.y=turn;
    officer.pose(clock*(run?15:3),run,run,0,0,0);if(seen||delay>0)officer.flag(1,1,clock);
    for(const [j,r] of group.entries()){
-     r.root.visible=d>121&&d<208&&groupD>d-2.7&&groupD<213;
-     r.root.position.set(-.45+(j%2?1:-1)*(.82+j*.07),0,-groupD+Math.floor(j/2)*2.2);
+     const z=groupD-Math.floor(j/2)*2.2,gap=z-d;
+     r.root.visible=d>75&&gap>-9.5&&gap<115&&z<245;
+     r.root.position.set(-.45+(j%2?1:-1)*(.82+j*.07),0,-z);
      r.pose(clock*9+j,1,0,0,0,0);
    }
    g.sneak=T.MathUtils.damp(g.sneak,g.active&&!sprint&&!g.blend?1:0,9,dt);
